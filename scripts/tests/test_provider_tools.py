@@ -49,6 +49,8 @@ def run_script(*args: str) -> subprocess.CompletedProcess[str]:
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
     )
 
@@ -1860,7 +1862,8 @@ class ProviderToolScriptsTests(unittest.TestCase):
                         "Path(os.environ['NODEX_AI_META']).write_text(json.dumps(metadata, indent=2))",
                         "Path(os.environ['NODEX_AI_RESPONSE']).write_text(json.dumps(response, indent=2))",
                     ]
-                )
+                ),
+                encoding="utf-8",
             )
             result = run_smoke(
                 manifest_path=REPO_ROOT / "Cargo.toml",
@@ -1972,7 +1975,8 @@ class ProviderToolScriptsTests(unittest.TestCase):
                         "Path(os.environ['NODEX_AI_META']).write_text(json.dumps(metadata, indent=2))",
                         "Path(os.environ['NODEX_AI_RESPONSE']).write_text(json.dumps(response, indent=2))",
                     ]
-                )
+                ),
+                encoding="utf-8",
             )
             left_command = shlex.join([sys.executable, str(fake_runner), "left"])
             right_command = shlex.join([sys.executable, str(fake_runner), "right"])
@@ -2022,6 +2026,9 @@ class ProviderToolScriptsTests(unittest.TestCase):
                         "import sys",
                         "from pathlib import Path",
                         "",
+                        "if hasattr(sys.stderr, 'reconfigure'):",
+                        "    sys.stderr.reconfigure(encoding='utf-8')",
+                        "",
                         "mode = sys.argv[1]",
                         "if mode == 'missing-dependency':",
                         "    sys.stderr.write(\"[config] Missing `langchain-openai`. Install it with `python3 -m pip install -U langchain-openai` before using this pilot runner.\\n\")",
@@ -2064,7 +2071,8 @@ class ProviderToolScriptsTests(unittest.TestCase):
                         "}",
                         "Path(os.environ['NODEX_AI_RESPONSE']).write_text(json.dumps(response, indent=2))",
                     ]
-                )
+                ),
+                encoding="utf-8",
             )
             success_command = shlex.join([sys.executable, str(fake_runner), "success"])
             missing_dep_command = shlex.join(
@@ -2426,6 +2434,9 @@ class ProviderToolScriptsTests(unittest.TestCase):
                         "import sys",
                         "from pathlib import Path",
                         "",
+                        "if hasattr(sys.stderr, 'reconfigure'):",
+                        "    sys.stderr.reconfigure(encoding='utf-8')",
+                        "",
                         "mode = sys.argv[1]",
                         "if mode == 'server-error':",
                         f"    sys.stderr.write({STANDARDIZED_SERVER_ERROR_DETAIL!r} + '\\n')",
@@ -2468,7 +2479,8 @@ class ProviderToolScriptsTests(unittest.TestCase):
                         "}",
                         "Path(os.environ['NODEX_AI_RESPONSE']).write_text(json.dumps(response, indent=2))",
                     ]
-                )
+                ),
+                encoding="utf-8",
             )
             success_command = shlex.join([sys.executable, str(fake_runner), "success"])
             server_command = shlex.join([sys.executable, str(fake_runner), "server-error"])

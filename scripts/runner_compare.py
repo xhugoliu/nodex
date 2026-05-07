@@ -29,6 +29,15 @@ MANIFEST_PATH = REPO_ROOT / "Cargo.toml"
 PRESET_OFFLINE_MODES = ("none", "openai", "all")
 
 
+def configure_standard_streams() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8")
+            except Exception:
+                pass
+
+
 def preset_runners() -> dict[str, list[tuple[str, str]]]:
     python = sys.executable
     scripts_dir = REPO_ROOT / "scripts"
@@ -140,6 +149,7 @@ def build_runner_specs(
 
 
 def main() -> int:
+    configure_standard_streams()
     parser = argparse.ArgumentParser(
         description=(
             "Run multiple Nodex external AI runners against the same temporary workspace "
@@ -570,6 +580,8 @@ def run_nodex_command(
         check=False,
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
     )
     if completed.returncode != 0:
         detail = completed.stderr.strip() or completed.stdout.strip() or str(

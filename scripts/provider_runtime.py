@@ -54,7 +54,10 @@ def collect_prefixed_process_env(prefixes: tuple[str, ...]) -> dict[str, str]:
 
 
 def detect_shell_env_conflicts(prefixes: tuple[str, ...]) -> list[str]:
-    home = Path.home()
+    try:
+        home = Path.home()
+    except RuntimeError:
+        return []
     candidates = [
         home / ".zshrc",
         home / ".zprofile",
