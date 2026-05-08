@@ -130,6 +130,7 @@ const MENU_WORKSPACE_REFRESH: &str = "workspace.refresh";
 const MENU_WORKSPACE_SAVE_SNAPSHOT: &str = "workspace.save_snapshot";
 const MENU_SOURCE_PREVIEW_IMPORT: &str = "source.preview_import";
 const MENU_SOURCE_RUN_IMPORT: &str = "source.run_import";
+const MENU_EXPORT_OUTLINE: &str = "export.outline";
 const MENU_LANGUAGE_AUTO: &str = "language.auto";
 const MENU_LANGUAGE_ZH: &str = "language.zh_cn";
 const MENU_LANGUAGE_EN: &str = "language.en_us";
@@ -146,6 +147,8 @@ fn menu_label(locale: &str, key: &str) -> &'static str {
         ("zh-CN", "source") => "来源",
         ("zh-CN", "preview_import") => "预览导入文件…",
         ("zh-CN", "run_import") => "导入文件…",
+        ("zh-CN", "export") => "导出",
+        ("zh-CN", "export_outline") => "导出 Markdown 大纲",
         ("zh-CN", "history") => "历史",
         ("zh-CN", "language") => "语言",
         ("zh-CN", "auto") => "跟随系统",
@@ -159,6 +162,8 @@ fn menu_label(locale: &str, key: &str) -> &'static str {
         (_, "source") => "Source",
         (_, "preview_import") => "Preview Import File...",
         (_, "run_import") => "Import File...",
+        (_, "export") => "Export",
+        (_, "export_outline") => "Export Markdown Outline",
         (_, "history") => "History",
         (_, "language") => "Language",
         (_, "auto") => "Auto",
@@ -841,6 +846,44 @@ fn shell_quote(value: &str) -> String {
     }
 }
 
+fn open_folder_in_file_manager(path: &Path) -> Result<()> {
+    #[cfg(target_os = "windows")]
+    {
+        ProcessCommand::new("explorer")
+            .arg(display_path(path))
+            .spawn()
+            .with_context(|| format!("failed to open {}", path.display()))?;
+        Ok(())
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        run_folder_open_command("open", path)
+    }
+
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        run_folder_open_command("xdg-open", path)
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn run_folder_open_command(program: &str, path: &Path) -> Result<()> {
+    let mut command = ProcessCommand::new(program);
+    command.arg(path);
+    let status = command
+        .status()
+        .with_context(|| format!("failed to open {}", path.display()))?;
+    if !status.success() {
+        anyhow::bail!(
+            "failed to open {} with status {}",
+            path.display(),
+            status.code().unwrap_or(-1)
+        );
+    }
+    Ok(())
+}
+
 fn build_native_menu<R: Runtime>(
     app: &AppHandle<R>,
     state: &DesktopState,
@@ -931,6 +974,11 @@ fn build_native_menu<R: Runtime>(
                     menu_label(&locale, "preview_import"),
                 )
                 .text(MENU_SOURCE_RUN_IMPORT, menu_label(&locale, "run_import"))
+                .build()?,
+        )
+        .item(
+            &SubmenuBuilder::new(app, menu_label(&locale, "export"))
+                .text(MENU_EXPORT_OUTLINE, menu_label(&locale, "export_outline"))
                 .build()?,
         )
         .item(&history_menu)
@@ -1103,6 +1151,35 @@ fn handle_menu_event<R: Runtime>(app: &AppHandle<R>, state: &DesktopState, event
         }
         MENU_SOURCE_PREVIEW_IMPORT => handle_source_import_menu(app, state, true),
         MENU_SOURCE_RUN_IMPORT => handle_source_import_menu(app, state, false),
+        MENU_EXPORT_OUTLINE => {
+            match with_current_workspace(state, |workspace| workspace.write_outline(None)) {
+                Ok(path) => {
+                    let folder = path.parent().unwrap_or(path.as_path());
+                    match open_folder_in_file_manager(folder) {
+                        Ok(()) => emit_console(
+                            app,
+                            format!(
+                                "Exported Markdown outline to {} and opened {}",
+                                display_path(path.as_path()),
+                                display_path(folder)
+                            ),
+                            "success",
+                        ),
+                        Err(err) => emit_console(
+                            app,
+                            format!(
+                                "Exported Markdown outline to {}, but failed to open {}: {}",
+                                display_path(path.as_path()),
+                                display_path(folder),
+                                err
+                            ),
+                            "error",
+                        ),
+                    }
+                }
+                Err(err) => emit_console(app, err.to_string(), "error"),
+            }
+        }
         MENU_LANGUAGE_AUTO => emit_language(app, "auto"),
         MENU_LANGUAGE_ZH => emit_language(app, "zh-CN"),
         MENU_LANGUAGE_EN => emit_language(app, "en-US"),

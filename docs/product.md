@@ -47,7 +47,7 @@ Nodex 是一个以脑图为主界面、以节点拓展为核心交互、以结�
 - 中栏固定为画布主舞台
 - 右栏是节点作用域的 assistant workspace，承接 `Context / Draft / Review`
 - `Draft` 可以有对话感强的输入框和响应卡片，但不是全局聊天窗口
-- 左栏暂时保持轻导航和 source/browser 职责；来源导入收口到顶部菜单，不扩成新的调试控制台
+- 左栏暂时保持轻导航和 source/browser 职责；来源导入和 Markdown 大纲导出收口到顶部菜单，不扩成新的调试控制台
 - run id、artifact、compare、history 这类底层细节默认不应回到主页面主视图
 
 ## 桌面端最终产品判断标准

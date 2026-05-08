@@ -51,6 +51,8 @@ nodex export
 - `nodex snapshot save|list|restore`
 - `nodex export outline`
 
+`export outline` 会写出标题层级式 Markdown，输出文件可再通过 `nodex source import` 作为 Markdown 来源解析。
+
 ### AI
 
 - `nodex ai doctor`

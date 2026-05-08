@@ -357,6 +357,64 @@ mod tests {
     }
 
     #[test]
+    fn exported_outline_can_be_imported_as_markdown_source() -> Result<()> {
+        let temp_dir = tempdir()?;
+        let mut workspace = Workspace::init_at(temp_dir.path())?;
+
+        workspace.add_node(
+            "Problem".to_string(),
+            "root".to_string(),
+            "topic".to_string(),
+            Some("Why is this hard?".to_string()),
+            None,
+        )?;
+        let problem_id = workspace
+            .list_nodes()?
+            .into_iter()
+            .find(|node| node.title == "Problem")
+            .context("Problem node missing")?
+            .id;
+        workspace.add_node(
+            "Next Step".to_string(),
+            problem_id,
+            "topic".to_string(),
+            Some("Ship a tiny import MVP.".to_string()),
+            None,
+        )?;
+
+        let outline = workspace.export_outline()?;
+        assert!(outline.contains("# "));
+        assert!(outline.contains("\n## Problem\n"));
+        assert!(outline.contains("\n### Next Step\n"));
+        assert!(!outline.contains("- Problem"));
+
+        let outline_path = temp_dir.path().join("round-trip-outline.md");
+        std::fs::write(&outline_path, outline)?;
+
+        let import_report = workspace.import_source(&outline_path)?;
+        assert_eq!(import_report.chunk_count, 2);
+        let imported_root = workspace.node_detail(&import_report.root_node_id)?;
+        assert_eq!(imported_root.node.title, workspace.workspace_name()?);
+        assert_eq!(imported_root.children.len(), 1);
+        assert_eq!(imported_root.children[0].title, "Problem");
+
+        let imported_problem = workspace.node_detail(&imported_root.children[0].id)?;
+        assert_eq!(
+            imported_problem.node.body.as_deref(),
+            Some("Why is this hard?")
+        );
+        assert_eq!(imported_problem.children.len(), 1);
+        assert_eq!(imported_problem.children[0].title, "Next Step");
+
+        let imported_next_step = workspace.node_detail(&imported_problem.children[0].id)?;
+        assert_eq!(
+            imported_next_step.node.body.as_deref(),
+            Some("Ship a tiny import MVP.")
+        );
+        Ok(())
+    }
+
+    #[test]
     fn import_source_copies_file_and_restores_source_state() -> Result<()> {
         let temp_dir = tempdir()?;
         let mut workspace = Workspace::init_at(temp_dir.path())?;

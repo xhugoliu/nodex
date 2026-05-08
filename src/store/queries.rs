@@ -803,14 +803,69 @@ fn render_tree(node: &TreeNode, depth: usize, output: &mut String) {
 }
 
 fn render_outline(node: &TreeNode, depth: usize, output: &mut String) {
-    let indent = "  ".repeat(depth);
-    match &node.node.body {
-        Some(body) if !body.is_empty() => {
-            output.push_str(&format!("{indent}- {}: {}\n", node.node.title, body))
-        }
-        _ => output.push_str(&format!("{indent}- {}\n", node.node.title)),
+    if depth > 0 {
+        output.push('\n');
     }
+
+    let heading_level = depth + 1;
+    output.push_str(&"#".repeat(heading_level));
+    output.push(' ');
+    output.push_str(&sanitize_markdown_heading(&node.node.title));
+    output.push('\n');
+
+    if let Some(body) = node
+        .node
+        .body
+        .as_deref()
+        .map(str::trim)
+        .filter(|body| !body.is_empty())
+    {
+        output.push('\n');
+        output.push_str(&sanitize_markdown_body(body));
+        output.push('\n');
+    }
+
     for child in &node.children {
         render_outline(child, depth + 1, output);
     }
+}
+
+fn sanitize_markdown_heading(title: &str) -> String {
+    let normalized = title.split_whitespace().collect::<Vec<_>>().join(" ");
+    let without_hash_prefix = normalized.trim_start_matches('#').trim();
+    if without_hash_prefix.is_empty() {
+        "Untitled".to_string()
+    } else {
+        without_hash_prefix.to_string()
+    }
+}
+
+fn sanitize_markdown_body(body: &str) -> String {
+    body.lines()
+        .map(|line| {
+            let trimmed_end = line.trim_end();
+            if parse_heading(trimmed_end).is_some() {
+                format!("\\{trimmed_end}")
+            } else {
+                trimmed_end.to_string()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn parse_heading(line: &str) -> Option<()> {
+    let trimmed = line.trim_start();
+    let hashes = trimmed
+        .chars()
+        .take_while(|character| *character == '#')
+        .count();
+    if hashes == 0 {
+        return None;
+    }
+    let title = trimmed[hashes..].trim();
+    if title.is_empty() {
+        return None;
+    }
+    Some(())
 }
