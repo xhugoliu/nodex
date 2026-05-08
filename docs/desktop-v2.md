@@ -43,7 +43,7 @@
 
 ### 右栏 assistant workspace 的边界
 
-- `Context`：看懂当前节点、来源、证据和“为什么值得看”，并明确提示下一步如何进入 `Draft`
+- `Context`：看懂当前节点、来源、证据和“为什么值得看”，不常驻额外的 `Draft` handoff 提示
   同时保留当前来源的本地 provenance（至少文件路径与导入时间），让这块更像稳定工作台而不是会话摘要
 - `Draft`：允许使用更有对话感的 composer 和响应卡片，但执行语义仍绑定当前 node，不额外引入 source-scoped draft state
   当前 `Draft` 里可见的 draft-op 卡片也应复用 `Review` 同一套 node/source/chunk 人类化解释，不在进入 Review 前退回 raw id

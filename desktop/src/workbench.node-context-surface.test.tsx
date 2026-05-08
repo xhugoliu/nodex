@@ -97,7 +97,6 @@ function renderSurface(options: {
       applyResult={options.applyResult ?? null}
       nodeContext={options.nodeContext ?? makeNodeContext()}
       onBodyChange={() => {}}
-      onOpenDraft={() => {}}
       onDraftDelete={() => {}}
       onDraftUpdate={() => {}}
       onOpenCreatedNode={() => {}}
@@ -151,11 +150,11 @@ test("NodeContextSurface falls back to current-node focus and source-guided next
   assert.doesNotMatch(html, /workbench\.applyResultCreatedNodesLabel/);
 });
 
-test("NodeContextSurface keeps the Draft next step in the node summary footer without a standalone next card", () => {
+test("NodeContextSurface omits the Draft handoff prompt from the node summary", () => {
   const html = renderSurface({});
 
-  assert.match(html, /workbench\.contextNextNodeDraft/);
-  assert.match(html, /workbench\.openDraft/);
+  assert.doesNotMatch(html, /workbench\.contextNextNodeDraft/);
+  assert.doesNotMatch(html, /workbench\.openDraft/);
   assert.doesNotMatch(html, /workbench\.contextNextTitle/);
 });
 
@@ -177,7 +176,6 @@ test("NodeContextSurface exposes draft delete for non-root nodes when edit mode 
       applyResult={null}
       nodeContext={makeNodeContext()}
       onBodyChange={() => {}}
-      onOpenDraft={() => {}}
       onDraftDelete={() => {}}
       onDraftUpdate={() => {}}
       onOpenCreatedNode={() => {}}
@@ -201,11 +199,11 @@ test("NodeContextSurface hides draft delete for the root node before edit mode o
   assert.match(html, /workbench\.editNodeOpen/);
 });
 
-test("NodeContextSurface disables draft entry while an AI draft is running", () => {
+test("NodeContextSurface has no Draft handoff to disable while an AI draft is running", () => {
   const html = renderSurface({
     activeAiDraftAction: { type: "expand" },
   });
 
-  assert.match(html, /workbench\.openDraft/);
-  assert.match(html, /disabled=""/);
+  assert.doesNotMatch(html, /workbench\.openDraft/);
+  assert.doesNotMatch(html, /disabled=""/);
 });

@@ -5162,7 +5162,7 @@ test("App applies workspace-loaded focus_node_id across tree, canvas, and side p
   dom.cleanup();
 });
 
-test("App renders Context CTA and local provenance in the mounted right pane after workspace load", async () => {
+test("App renders node context and local provenance without the Draft handoff prompt after workspace load", async () => {
   const dom = installFakeDom();
   const eventHandlers = new Map<string, (event: { payload: unknown }) => void>();
   const invokeCalls: Array<{ command: string; args: Record<string, unknown> }> = [];
@@ -5219,7 +5219,7 @@ test("App renders Context CTA and local provenance in the mounted right pane aft
   const renderedText = dom.container.textContent;
   assert.match(renderedText, /Current focus/);
   assert.match(renderedText, /Node: Authentication/);
-  assert.match(renderedText, /Open Draft/);
+  assert.doesNotMatch(renderedText, /Open Draft/);
   assert.match(renderedText, /source\.md/);
   assert.match(renderedText, /Source file path: \/fixtures\/source\.md/);
   assert.match(renderedText, /Imported:/);

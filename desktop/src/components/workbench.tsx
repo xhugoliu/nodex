@@ -241,7 +241,6 @@ export function WorkbenchSidePane(props: {
               t={props.t}
               onOpenLinkedNode={props.onOpenLinkedNode}
               onBackToNodeContext={props.onBackToNodeContext}
-              onOpenDraft={() => props.onSelectSelectionTab("draft")}
               onDraftCiteChunk={props.onDraftCiteChunk}
               onDraftUnciteChunk={props.onDraftUnciteChunk}
               activeAiDraftAction={props.activeAiDraftAction}
@@ -257,7 +256,6 @@ export function WorkbenchSidePane(props: {
               onBodyChange={props.onBodyChange}
               onOpenSource={props.onOpenSource}
               onOpenCreatedNode={props.onOpenCreatedNode}
-              onOpenDraft={() => props.onSelectSelectionTab("draft")}
               onDraftUpdate={props.onDraftUpdate}
               onDraftDelete={props.onDraftDelete}
               activeAiDraftAction={props.activeAiDraftAction}
@@ -648,7 +646,6 @@ export function NodeContextSurface(props: {
   onBodyChange: (value: string) => void;
   onOpenSource: (sourceId: string) => void;
   onOpenCreatedNode: (nodeId: string) => void;
-  onOpenDraft: () => void;
   onDraftUpdate: () => void;
   onDraftDelete: () => void;
 }) {
@@ -818,19 +815,6 @@ export function NodeContextSurface(props: {
             ? clipText(detail.node.body, 220)
             : props.t("detail.noBody")}
         </p>
-        <div className="flex flex-col gap-3 border-t border-[color:var(--line-soft)] pt-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="text-sm leading-6 text-[color:var(--text)]">
-            {props.t("workbench.contextNextNodeDraft")}
-          </div>
-          <button
-            className={primaryButtonClass}
-            disabled={hasActiveAiDraft}
-            onClick={props.onOpenDraft}
-            type="button"
-          >
-            {props.t("workbench.openDraft")}
-          </button>
-        </div>
       </section>
 
       {isEditOpen ? (
@@ -956,7 +940,6 @@ export function SourceContextSurface(props: {
   activeAiDraftAction: ActiveAiDraftAction | null;
   onOpenLinkedNode: (nodeId: string) => void;
   onBackToNodeContext: () => void;
-  onOpenDraft: () => void;
   onDraftCiteChunk: (chunkId: string) => void;
   onDraftUnciteChunk: (chunkId: string) => void;
 }) {
@@ -980,7 +963,6 @@ export function SourceContextSurface(props: {
     ...quickEntry.evidenceNodes,
   ]).length;
   const summaryReason = summarizeSourceDetailReason(props.detail, props.t);
-  const hasActiveAiDraft = Boolean(props.activeAiDraftAction);
 
   return (
     <div className="space-y-4">
@@ -1033,19 +1015,6 @@ export function SourceContextSurface(props: {
                   total: props.detail.chunks.length,
                 })
               : props.t("detail.citationContextMissing")}
-          </div>
-          <div className="mt-3 flex flex-col gap-3 border-t border-[color:var(--line-soft)] pt-3">
-            <div className="text-sm leading-6 text-[color:var(--text)]">
-              {props.t("workbench.contextNextSourceDraft")}
-            </div>
-            <button
-              className={primaryButtonClass}
-              disabled={hasActiveAiDraft}
-              onClick={props.onOpenDraft}
-              type="button"
-            >
-              {props.t("workbench.openDraft")}
-            </button>
           </div>
         </div>
         <div className="rounded-xl border border-[color:var(--line-soft)] bg-white/75 px-3 py-3">

@@ -120,7 +120,6 @@ function renderSurface(options: {
         options.nodeContext === undefined ? makeNodeContext() : options.nodeContext
       }
       onBackToNodeContext={() => {}}
-      onOpenDraft={() => {}}
       onDraftCiteChunk={() => {}}
       onDraftUnciteChunk={() => {}}
       onOpenLinkedNode={() => {}}
@@ -140,8 +139,8 @@ test("SourceContextSurface renders rationale summary, continue entries, and cite
   assert.match(html, /sourceImport\.pathLabel/);
   assert.match(html, /\/fixtures\/source\.md/);
   assert.match(html, /detail\.importedAt/);
-  assert.match(html, /workbench\.contextNextSourceDraft/);
-  assert.match(html, /workbench\.openDraft/);
+  assert.doesNotMatch(html, /workbench\.contextNextSourceDraft/);
+  assert.doesNotMatch(html, /workbench\.openDraft/);
   assert.doesNotMatch(html, /workbench\.contextNextTitle/);
   assert.doesNotMatch(html, /detail\.sourceContinueTitle/);
   assert.doesNotMatch(html, /detail\.sourceContinueBody/);
@@ -194,15 +193,14 @@ test("SourceContextSurface hides citation actions and shows empty continue state
   assert.doesNotMatch(html, /detail\.currentNodeCitationTitle/);
 });
 
-test("SourceContextSurface disables source draft entry and citation drafts while an AI draft is running", () => {
+test("SourceContextSurface disables citation drafts while an AI draft is running", () => {
   const html = renderSurface({
     activeAiDraftAction: { type: "explore", by: "evidence" },
   });
 
-  assert.match(html, /workbench\.openDraft/);
   assert.match(html, /detail\.draftCite/);
   assert.match(html, /detail\.draftUncite/);
-  assert.ok((html.match(/disabled=""/g) ?? []).length >= 3);
+  assert.ok((html.match(/disabled=""/g) ?? []).length >= 2);
 });
 
 test("SourceContextSurface keeps continue entries focused by hiding duplicate evidence nodes already listed as related nodes", () => {
