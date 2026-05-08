@@ -110,9 +110,11 @@ function makeNodeContext(): NodeWorkspaceContext {
 function renderSurface(options: {
   detail?: SourceDetail;
   nodeContext?: NodeWorkspaceContext | null;
+  activeAiDraftAction?: Parameters<typeof SourceContextSurface>[0]["activeAiDraftAction"];
 }) {
   return renderToStaticMarkup(
     <SourceContextSurface
+      activeAiDraftAction={options.activeAiDraftAction ?? null}
       detail={options.detail ?? makeSourceDetail()}
       nodeContext={
         options.nodeContext === undefined ? makeNodeContext() : options.nodeContext
@@ -190,6 +192,17 @@ test("SourceContextSurface hides citation actions and shows empty continue state
   assert.doesNotMatch(html, /detail\.draftCite/);
   assert.doesNotMatch(html, /detail\.draftUncite/);
   assert.doesNotMatch(html, /detail\.currentNodeCitationTitle/);
+});
+
+test("SourceContextSurface disables source draft entry and citation drafts while an AI draft is running", () => {
+  const html = renderSurface({
+    activeAiDraftAction: { type: "explore", by: "evidence" },
+  });
+
+  assert.match(html, /workbench\.openDraft/);
+  assert.match(html, /detail\.draftCite/);
+  assert.match(html, /detail\.draftUncite/);
+  assert.ok((html.match(/disabled=""/g) ?? []).length >= 3);
 });
 
 test("SourceContextSurface keeps continue entries focused by hiding duplicate evidence nodes already listed as related nodes", () => {

@@ -8,8 +8,10 @@ from pathlib import Path
 
 from ai_contract import (
     ensure_path,
+    read_json_file,
     validate_contract_response,
     validate_request_contract,
+    write_json_file,
     write_runner_metadata,
 )
 from langchain_runner_common import normalize_contract_response
@@ -70,7 +72,7 @@ def main() -> int:
         Path(os.environ["NODEX_AI_META"]) if os.environ.get("NODEX_AI_META") else None
     )
 
-    request_payload = json.loads(request_path.read_text())
+    request_payload = read_json_file(request_path)
     validate_request_contract(request_payload)
 
     scenario = derive_scenario(request_payload)
@@ -116,8 +118,7 @@ def main() -> int:
     }
     write_runner_metadata(metadata_path, metadata)
 
-    response_path.parent.mkdir(parents=True, exist_ok=True)
-    response_path.write_text(json.dumps(contract_response, indent=2))
+    write_json_file(response_path, contract_response)
     return 0
 
 

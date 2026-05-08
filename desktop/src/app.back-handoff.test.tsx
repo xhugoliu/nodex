@@ -5,7 +5,7 @@ import { act } from "react";
 import ReactDOM from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import App, { type AppBindings } from "./App";
+import App, { ConsoleBanner, type AppBindings } from "./App";
 import { WorkspaceStartPane } from "./components/panes";
 import { WorkbenchSidePane } from "./components/workbench";
 import type {
@@ -3565,6 +3565,128 @@ test("App preserves Review when the canvas reselects the current node without an
   dom.cleanup();
 });
 
+test("App exposes pending AI draft state and blocks conflicting draft operations until completion", async () => {
+  const dom = installFakeDom();
+  const eventHandlers = new Map<string, (event: { payload: unknown }) => void>();
+  const invokeCalls: Array<{ command: string; args: Record<string, unknown> }> = [];
+  let latestMainPaneProps: MainPaneProps | null = null;
+  let latestSidePaneProps: SidePaneProps | null = null;
+  let resolveDraft: ((payload: DraftReviewPayload) => void) | null = null;
+
+  const bindings: Partial<AppBindings> = {
+    hasTauriRuntime: () => true,
+    listen: async (eventName, handler) => {
+      eventHandlers.set(eventName, handler as (event: { payload: unknown }) => void);
+      return () => {
+        eventHandlers.delete(eventName);
+      };
+    },
+    invokeCommand: async <T,>(command: string, args: Record<string, unknown>) => {
+      invokeCalls.push({ command, args });
+      if (command === "set_menu_locale") {
+        return undefined as T;
+      }
+      if (command === "get_desktop_ai_status") {
+        return makeDesktopAiStatus() as T;
+      }
+      if (command === "get_node_workspace_context") {
+        return makeNodeContext() as T;
+      }
+      if (command === "draft_node_expand") {
+        return new Promise<T>((resolve) => {
+          resolveDraft = (payload) => resolve(payload as T);
+        });
+      }
+      if (command === "draft_add_node_patch") {
+        throw new Error("manual draft should be blocked while AI draft is running");
+      }
+      throw new Error(`unexpected command: ${command}`);
+    },
+    openPath: async () => null,
+    TreePane: () => <div />,
+    WorkbenchMainPane: (props) => {
+      latestMainPaneProps = props;
+      return <div />;
+    },
+    WorkbenchSidePane: (props) => {
+      latestSidePaneProps = props;
+      return <div />;
+    },
+    WorkspaceStartPane: () => <div />,
+  };
+
+  const root = ReactDOM.createRoot(dom.container as unknown as Element);
+
+  await act(async () => {
+    root.render(<App bindings={bindings} />);
+    await flush();
+  });
+
+  const workspaceLoaded = eventHandlers.get("desktop://workspace-loaded");
+  assert.ok(workspaceLoaded, "workspace-loaded listener should be registered");
+
+  await act(async () => {
+    workspaceLoaded?.({
+      payload: {
+        overview: makeOverview(),
+        message: "workspace loaded",
+        tone: "success",
+        focus_node_id: "node-1",
+      },
+    });
+    await flush();
+  });
+
+  const requireMainPaneProps = () => {
+    assert.ok(latestMainPaneProps, "main pane props should be available");
+    return latestMainPaneProps;
+  };
+  const requireSidePaneProps = () => {
+    assert.ok(latestSidePaneProps, "side pane props should be available");
+    return latestSidePaneProps;
+  };
+
+  await act(async () => {
+    requireMainPaneProps().onDraftAiExpand();
+    await flush();
+  });
+
+  assert.deepEqual(requireMainPaneProps().activeAiDraftAction, { type: "expand" });
+  assert.deepEqual(requireSidePaneProps().activeAiDraftAction, { type: "expand" });
+  assert.equal(requireSidePaneProps().selectionTab, "draft");
+
+  await act(async () => {
+    requireMainPaneProps().onDraftAddChild();
+    await flush();
+  });
+
+  assert.equal(
+    invokeCalls.filter((call) => call.command === "draft_add_node_patch").length,
+    0,
+    "manual draft should not start while an AI draft is pending",
+  );
+
+  await act(async () => {
+    assert.ok(resolveDraft, "draft promise should be pending");
+    resolveDraft(makeDraftReviewPayload("node-1"));
+    await flush(3);
+  });
+
+  assert.equal(requireMainPaneProps().activeAiDraftAction, null);
+  assert.equal(requireSidePaneProps().activeAiDraftAction, null);
+  assert.equal(requireSidePaneProps().selectionTab, "review");
+  assert.equal(
+    invokeCalls.filter((call) => call.command === "draft_node_expand").length,
+    1,
+  );
+
+  await act(async () => {
+    root.unmount();
+    await flush(2);
+  });
+  dom.cleanup();
+});
+
 test("App still exits source detail and clears transient state when the same node is reselected from the tree", async () => {
   const dom = installFakeDom();
   const eventHandlers = new Map<string, (event: { payload: unknown }) => void>();
@@ -4474,6 +4596,21 @@ test("App keeps review continuity when native refresh reports a console failure"
     await flush(2);
   });
   dom.cleanup();
+});
+
+test("ConsoleBanner renders a dismiss control for the current notification only", () => {
+  const html = renderToStaticMarkup(
+    <ConsoleBanner
+      dismissLabel="Dismiss"
+      message="workspace loaded"
+      onDismiss={() => {}}
+      tone="success"
+    />,
+  );
+
+  assert.match(html, /workspace loaded/);
+  assert.match(html, /aria-label="Dismiss"/);
+  assert.match(html, /title="Dismiss"/);
 });
 
 test("App keeps node context continuity when opening source detail fails", async () => {

@@ -30,7 +30,6 @@ pub struct AiNodeContext {
     pub child_titles: Vec<String>,
     pub omitted_child_count: usize,
 }
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AiChunkContext {
     pub chunk_id: String,
@@ -1808,7 +1807,7 @@ mod tests {
 import os
 from pathlib import Path
 
-request = json.loads(Path(os.environ["NODEX_AI_REQUEST"]).read_text())
+request = json.loads(Path(os.environ["NODEX_AI_REQUEST"]).read_text(encoding="utf-8"))
 response = {
     "version": request["contract"]["version"],
     "kind": request["contract"]["response_kind"],
@@ -1843,7 +1842,7 @@ response = {
     },
     "notes": ["ok"]
 }
-Path(os.environ["NODEX_AI_RESPONSE"]).write_text(json.dumps(response, indent=2))
+Path(os.environ["NODEX_AI_RESPONSE"]).write_text(json.dumps(response, indent=2, ensure_ascii=False), encoding="utf-8")
 "#,
         )?;
 
@@ -1878,7 +1877,7 @@ Path(os.environ["NODEX_AI_RESPONSE"]).write_text(json.dumps(response, indent=2))
 import os
 from pathlib import Path
 
-request = json.loads(Path(os.environ["NODEX_AI_REQUEST"]).read_text())
+request = json.loads(Path(os.environ["NODEX_AI_REQUEST"]).read_text(encoding="utf-8"))
 response = {
     "version": request["contract"]["version"],
     "kind": request["contract"]["response_kind"],
@@ -1913,7 +1912,7 @@ response = {
     },
     "notes": ["ok"]
 }
-Path(os.environ["NODEX_AI_RESPONSE"]).write_text(json.dumps(response, indent=2))
+Path(os.environ["NODEX_AI_RESPONSE"]).write_text(json.dumps(response, indent=2, ensure_ascii=False), encoding="utf-8")
 "#,
         )?;
 
@@ -1942,7 +1941,7 @@ Path(os.environ["NODEX_AI_RESPONSE"]).write_text(json.dumps(response, indent=2))
 import os
 from pathlib import Path
 
-request = json.loads(Path(os.environ["NODEX_AI_REQUEST"]).read_text())
+request = json.loads(Path(os.environ["NODEX_AI_REQUEST"]).read_text(encoding="utf-8"))
 response = {
     "version": request["contract"]["version"],
     "kind": request["contract"]["response_kind"],
@@ -1977,7 +1976,7 @@ response = {
     },
     "notes": ["show-note"]
 }
-Path(os.environ["NODEX_AI_RESPONSE"]).write_text(json.dumps(response, indent=2))
+Path(os.environ["NODEX_AI_RESPONSE"]).write_text(json.dumps(response, indent=2, ensure_ascii=False), encoding="utf-8")
 "#,
         )?;
 
@@ -2017,7 +2016,7 @@ Path(os.environ["NODEX_AI_RESPONSE"]).write_text(json.dumps(response, indent=2))
 import os
 from pathlib import Path
 
-request = json.loads(Path(os.environ["NODEX_AI_REQUEST"]).read_text())
+request = json.loads(Path(os.environ["NODEX_AI_REQUEST"]).read_text(encoding="utf-8"))
 response = {
     "version": request["contract"]["version"],
     "kind": request["contract"]["response_kind"],
@@ -2054,8 +2053,8 @@ meta = {
     "used_plain_json_fallback": True,
     "normalization_notes": ["runner_normalized:left"]
 }
-Path(os.environ["NODEX_AI_META"]).write_text(json.dumps(meta, indent=2))
-Path(os.environ["NODEX_AI_RESPONSE"]).write_text(json.dumps(response, indent=2))
+Path(os.environ["NODEX_AI_META"]).write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
+Path(os.environ["NODEX_AI_RESPONSE"]).write_text(json.dumps(response, indent=2, ensure_ascii=False), encoding="utf-8")
 "#,
         )?;
         let second_command = test_python_command(
@@ -2065,7 +2064,7 @@ Path(os.environ["NODEX_AI_RESPONSE"]).write_text(json.dumps(response, indent=2))
 import os
 from pathlib import Path
 
-request = json.loads(Path(os.environ["NODEX_AI_REQUEST"]).read_text())
+request = json.loads(Path(os.environ["NODEX_AI_REQUEST"]).read_text(encoding="utf-8"))
 response = {
     "version": request["contract"]["version"],
     "kind": request["contract"]["response_kind"],
@@ -2102,8 +2101,8 @@ meta = {
     "used_plain_json_fallback": False,
     "normalization_notes": ["runner_normalized:right"]
 }
-Path(os.environ["NODEX_AI_META"]).write_text(json.dumps(meta, indent=2))
-Path(os.environ["NODEX_AI_RESPONSE"]).write_text(json.dumps(response, indent=2))
+Path(os.environ["NODEX_AI_META"]).write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
+Path(os.environ["NODEX_AI_RESPONSE"]).write_text(json.dumps(response, indent=2, ensure_ascii=False), encoding="utf-8")
 "#,
         )?;
 

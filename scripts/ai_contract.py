@@ -30,6 +30,15 @@ def ensure_path(value: Optional[str], label: str) -> Path:
     return Path(value)
 
 
+def read_json_file(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def write_json_file(path: Path, payload: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
 def validate_request_contract(request_payload: dict) -> None:
     required = [
         "version",
@@ -295,8 +304,7 @@ def build_response_schema() -> dict:
 def write_runner_metadata(metadata_path: Optional[Path], metadata: dict) -> None:
     if metadata_path is None:
         return
-    metadata_path.parent.mkdir(parents=True, exist_ok=True)
-    metadata_path.write_text(json.dumps(metadata, indent=2))
+    write_json_file(metadata_path, metadata)
 
 
 def validate_contract_response(

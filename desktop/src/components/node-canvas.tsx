@@ -16,11 +16,13 @@ import {
 } from "@xyflow/react";
 import { memo, useCallback, useEffect, useMemo, useRef } from "react";
 
-import type { TreeNode } from "../types";
-import { EmptyBox } from "./common";
+import type { ActiveAiDraftAction, AiDraftExploreBy, TreeNode } from "../types";
+import { EmptyBox, LoadingButtonContent } from "./common";
 
 const NODE_X_GAP = 248;
-const NODE_Y_GAP = 92;
+const NODE_VERTICAL_GAP = 28;
+const NODE_BASE_HEIGHT = 78;
+const NODE_SELECTED_HEIGHT = 286;
 const ROOT_NODE_WIDTH = 228;
 const CHILD_NODE_WIDTH = 196;
 
@@ -40,12 +42,13 @@ type CanvasNodeData = Record<string, unknown> & {
   draftAiExploreEvidenceLabel: string;
   collapseNodeLabel: string;
   expandNodeLabel: string;
+  activeAiDraftAction: ActiveAiDraftAction | null;
   canDraftAddChild: boolean;
   onAddChildTitleChange: (value: string) => void;
   onToggleCollapse: () => void;
   onDraftAddChild: () => void;
   onDraftAiExpand: () => void;
-  onDraftAiExplore: (by: "risk" | "question" | "action" | "evidence") => void;
+  onDraftAiExplore: (by: AiDraftExploreBy) => void;
 };
 
 type CanvasFlowNode = Node<CanvasNodeData, "mindmap">;
@@ -55,6 +58,8 @@ const nodeTypes = {
     data,
     selected,
   }: NodeProps<CanvasFlowNode>) {
+    const hasActiveAiDraft = Boolean(data.activeAiDraftAction);
+
     return (
       <div
         className="nodex-flow__node-card"
@@ -107,14 +112,19 @@ const nodeTypes = {
             <div className="nodex-flow__node-action-row">
               <button
                 className="nodex-flow__node-action nodex-flow__node-action--ghost"
+                disabled={hasActiveAiDraft}
                 onClick={() => data.onDraftAiExpand()}
                 type="button"
               >
-                {data.draftAiExpandLabel}
+                <LoadingButtonContent
+                  loading={isActiveAiExpandAction(data.activeAiDraftAction)}
+                >
+                  {data.draftAiExpandLabel}
+                </LoadingButtonContent>
               </button>
               <button
                 className="nodex-flow__node-action nodex-flow__node-action--primary"
-                disabled={!data.canDraftAddChild}
+                disabled={!data.canDraftAddChild || hasActiveAiDraft}
                 onClick={() => data.onDraftAddChild()}
                 type="button"
               >
@@ -124,31 +134,63 @@ const nodeTypes = {
             <div className="nodex-flow__node-action-grid">
               <button
                 className="nodex-flow__node-action nodex-flow__node-action--subtle"
+                disabled={hasActiveAiDraft}
                 onClick={() => data.onDraftAiExplore("question")}
                 type="button"
               >
-                {data.draftAiExploreQuestionLabel}
+                <LoadingButtonContent
+                  loading={isActiveAiExploreAction(
+                    data.activeAiDraftAction,
+                    "question",
+                  )}
+                >
+                  {data.draftAiExploreQuestionLabel}
+                </LoadingButtonContent>
               </button>
               <button
                 className="nodex-flow__node-action nodex-flow__node-action--subtle"
+                disabled={hasActiveAiDraft}
                 onClick={() => data.onDraftAiExplore("risk")}
                 type="button"
               >
-                {data.draftAiExploreRiskLabel}
+                <LoadingButtonContent
+                  loading={isActiveAiExploreAction(
+                    data.activeAiDraftAction,
+                    "risk",
+                  )}
+                >
+                  {data.draftAiExploreRiskLabel}
+                </LoadingButtonContent>
               </button>
               <button
                 className="nodex-flow__node-action nodex-flow__node-action--subtle"
+                disabled={hasActiveAiDraft}
                 onClick={() => data.onDraftAiExplore("action")}
                 type="button"
               >
-                {data.draftAiExploreActionLabel}
+                <LoadingButtonContent
+                  loading={isActiveAiExploreAction(
+                    data.activeAiDraftAction,
+                    "action",
+                  )}
+                >
+                  {data.draftAiExploreActionLabel}
+                </LoadingButtonContent>
               </button>
               <button
                 className="nodex-flow__node-action nodex-flow__node-action--subtle"
+                disabled={hasActiveAiDraft}
                 onClick={() => data.onDraftAiExplore("evidence")}
                 type="button"
               >
-                {data.draftAiExploreEvidenceLabel}
+                <LoadingButtonContent
+                  loading={isActiveAiExploreAction(
+                    data.activeAiDraftAction,
+                    "evidence",
+                  )}
+                >
+                  {data.draftAiExploreEvidenceLabel}
+                </LoadingButtonContent>
               </button>
             </div>
           </div>
@@ -172,6 +214,7 @@ export function NodeCanvas(props: {
   focusMode: "all" | "selection";
   collapsedNodeIds: string[];
   addChildTitle: string;
+  activeAiDraftAction: ActiveAiDraftAction | null;
   addChildPlaceholder: string;
   draftAddChildLabel: string;
   draftAiExpandLabel: string;
@@ -193,7 +236,7 @@ export function NodeCanvas(props: {
   onToggleCollapse: (nodeId: string) => void;
   onDraftAddChild: () => void;
   onDraftAiExpand: () => void;
-  onDraftAiExplore: (by: "risk" | "question" | "action" | "evidence") => void;
+  onDraftAiExplore: (by: AiDraftExploreBy) => void;
 }) {
   const projected = useMemo(
     () =>
@@ -204,6 +247,7 @@ export function NodeCanvas(props: {
             focusMode: props.focusMode,
             collapsedNodeIds: props.collapsedNodeIds,
             addChildTitle: props.addChildTitle,
+            activeAiDraftAction: props.activeAiDraftAction,
             addChildPlaceholder: props.addChildPlaceholder,
             draftAddChildLabel: props.draftAddChildLabel,
             draftAiExpandLabel: props.draftAiExpandLabel,
@@ -223,6 +267,7 @@ export function NodeCanvas(props: {
     [
       props.addChildPlaceholder,
       props.addChildTitle,
+      props.activeAiDraftAction,
       props.collapsedNodeIds,
       props.draftAddChildLabel,
       props.draftAiExpandLabel,
@@ -540,6 +585,7 @@ function buildCanvasProjection(input: {
   focusMode: "all" | "selection";
   collapsedNodeIds: string[];
   addChildTitle: string;
+  activeAiDraftAction: ActiveAiDraftAction | null;
   addChildPlaceholder: string;
   draftAddChildLabel: string;
   draftAiExpandLabel: string;
@@ -553,7 +599,7 @@ function buildCanvasProjection(input: {
   onToggleCollapse: (nodeId: string) => void;
   onDraftAddChild: () => void;
   onDraftAiExpand: () => void;
-  onDraftAiExplore: (by: "risk" | "question" | "action" | "evidence") => void;
+  onDraftAiExplore: (by: AiDraftExploreBy) => void;
 }): {
   nodes: CanvasFlowNode[];
   edges: Edge[];
@@ -569,29 +615,36 @@ function buildCanvasProjection(input: {
     selectedPath?.slice(0, -1).map((node) => node.node.id) ?? [],
   );
   const collapsedNodeIds = new Set(input.collapsedNodeIds);
-  const nodes = new Array<CanvasFlowNode>();
-  const edges = new Array<Edge>();
-  let leafIndex = 0;
 
-  const visit = (treeNode: TreeNode, depth: number): number => {
+  const visit = (treeNode: TreeNode, depth: number): CanvasLayoutResult => {
     const isCollapsed =
       collapsedNodeIds.has(treeNode.node.id) &&
       !selectedAncestorIds.has(treeNode.node.id);
     const visibleChildren = isCollapsed ? [] : treeNode.children;
-    const childYs = visibleChildren.map((child) => {
-      const childY = visit(child, depth + 1);
+    const childLayouts = packCanvasChildLayouts(
+      visibleChildren.map((child) => visit(child, depth + 1)),
+    );
+    const childYs = childLayouts.map((child) => child.y);
+    const y =
+      childYs.length > 0
+        ? (childYs[0] + childYs[childYs.length - 1]) / 2
+        : 0;
+    const nodeHeight =
+      treeNode.node.id === input.selectedNodeId
+        ? NODE_SELECTED_HEIGHT
+        : NODE_BASE_HEIGHT;
+    const nodeTop = y - nodeHeight / 2;
+    const nodeBottom = y + nodeHeight / 2;
+    const nodes = childLayouts.flatMap((child) => child.nodes);
+    const edges = childLayouts.flatMap((child) => child.edges);
+
+    visibleChildren.forEach((child) => {
       edges.push({
         id: `${treeNode.node.id}->${child.node.id}`,
         source: treeNode.node.id,
         target: child.node.id,
       });
-      return childY;
     });
-
-    const y =
-      childYs.length > 0
-        ? (childYs[0] + childYs[childYs.length - 1]) / 2
-        : leafIndex++ * NODE_Y_GAP;
 
     nodes.push({
       id: treeNode.node.id,
@@ -599,6 +652,7 @@ function buildCanvasProjection(input: {
         addChildPlaceholder: input.addChildPlaceholder,
         addChildTitle:
           treeNode.node.id === input.selectedNodeId ? input.addChildTitle : "",
+        activeAiDraftAction: input.activeAiDraftAction,
         canDraftAddChild:
           treeNode.node.id === input.selectedNodeId &&
           input.addChildTitle.trim().length > 0,
@@ -635,14 +689,67 @@ function buildCanvasProjection(input: {
       type: "mindmap",
     });
 
-    return y;
+    return {
+      bottom: Math.max(
+        nodeBottom,
+        ...childLayouts.map((child) => child.bottom),
+      ),
+      edges,
+      nodes,
+      top: Math.min(nodeTop, ...childLayouts.map((child) => child.top)),
+      y,
+    };
   };
 
-  visit(tree, 0);
+  const layout = visit(tree, 0);
 
   return {
-    nodes,
-    edges,
+    nodes: layout.nodes,
+    edges: layout.edges,
+  };
+}
+
+type CanvasLayoutResult = {
+  bottom: number;
+  edges: Edge[];
+  nodes: CanvasFlowNode[];
+  top: number;
+  y: number;
+};
+
+function packCanvasChildLayouts(
+  layouts: CanvasLayoutResult[],
+): CanvasLayoutResult[] {
+  let nextTop: number | null = null;
+
+  return layouts.map((layout) => {
+    const shifted =
+      nextTop === null ? layout : shiftCanvasLayout(layout, nextTop - layout.top);
+    nextTop = shifted.bottom + NODE_VERTICAL_GAP;
+    return shifted;
+  });
+}
+
+function shiftCanvasLayout(
+  layout: CanvasLayoutResult,
+  offsetY: number,
+): CanvasLayoutResult {
+  if (offsetY === 0) {
+    return layout;
+  }
+
+  return {
+    bottom: layout.bottom + offsetY,
+    edges: layout.edges,
+    nodes: layout.nodes.map((node) => ({
+      ...node,
+      position: {
+        ...node.position,
+        y: node.position.y + offsetY,
+      },
+    })),
+    top: layout.top + offsetY,
+    y: layout.y + offsetY,
   };
 }
 
@@ -748,6 +855,17 @@ function ChevronDownIcon() {
       />
     </svg>
   );
+}
+
+function isActiveAiExpandAction(action: ActiveAiDraftAction | null): boolean {
+  return action?.type === "expand";
+}
+
+function isActiveAiExploreAction(
+  action: ActiveAiDraftAction | null,
+  by: AiDraftExploreBy,
+): boolean {
+  return action?.type === "explore" && action.by === by;
 }
 
 function ChevronRightIcon() {

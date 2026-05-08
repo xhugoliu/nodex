@@ -88,6 +88,27 @@ export function EmptyState(props: { title: string; body: string }) {
   );
 }
 
+export function SpinnerIcon(props: { className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`inline-block h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent ${props.className ?? ""}`}
+    />
+  );
+}
+
+export function LoadingButtonContent(props: {
+  loading: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <span className="inline-flex min-w-0 items-center justify-center gap-2">
+      {props.loading ? <SpinnerIcon /> : null}
+      <span className="min-w-0">{props.children}</span>
+    </span>
+  );
+}
+
 export function PatchDraftBanner(props: {
   title: string;
   meta: string;

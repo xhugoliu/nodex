@@ -12,6 +12,11 @@ import type {
 } from "./types";
 
 export type ConsoleTone = "success" | "error";
+export type DraftBlockingOperation =
+  | "ai_draft"
+  | "manual_draft"
+  | "preview"
+  | "apply";
 export type Translator = (
   key: string,
   vars?: Record<string, string | number>,

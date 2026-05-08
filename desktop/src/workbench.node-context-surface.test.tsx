@@ -89,9 +89,11 @@ function makeRootNodeContext(): NodeWorkspaceContext {
 function renderSurface(options: {
   applyResult?: ApplyPatchReport | null;
   nodeContext?: NodeWorkspaceContext | null;
+  activeAiDraftAction?: Parameters<typeof NodeContextSurface>[0]["activeAiDraftAction"];
 }) {
   return renderToStaticMarkup(
     <NodeContextSurface
+      activeAiDraftAction={options.activeAiDraftAction ?? null}
       applyResult={options.applyResult ?? null}
       nodeContext={options.nodeContext ?? makeNodeContext()}
       onBodyChange={() => {}}
@@ -171,6 +173,7 @@ test("NodeContextSurface keeps local provenance visible on source cards", () => 
 test("NodeContextSurface exposes draft delete for non-root nodes when edit mode is open", () => {
   const html = renderToStaticMarkup(
     <NodeContextSurface
+      activeAiDraftAction={null}
       applyResult={null}
       nodeContext={makeNodeContext()}
       onBodyChange={() => {}}
@@ -196,4 +199,13 @@ test("NodeContextSurface hides draft delete for the root node before edit mode o
 
   assert.doesNotMatch(html, /nodeEditing\.draftDelete/);
   assert.match(html, /workbench\.editNodeOpen/);
+});
+
+test("NodeContextSurface disables draft entry while an AI draft is running", () => {
+  const html = renderSurface({
+    activeAiDraftAction: { type: "expand" },
+  });
+
+  assert.match(html, /workbench\.openDraft/);
+  assert.match(html, /disabled=""/);
 });

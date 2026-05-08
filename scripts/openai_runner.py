@@ -16,8 +16,10 @@ from ai_contract import (
     build_response_schema,
     ensure_path,
     format_failure,
+    read_json_file,
     validate_contract_response,
     validate_request_contract,
+    write_json_file,
     write_runner_metadata,
 )
 from openai_context import load_openai_context
@@ -105,7 +107,7 @@ def main() -> int:
     }
 
     try:
-        request_payload = json.loads(request_path.read_text())
+        request_payload = read_json_file(request_path)
         validate_request_contract(request_payload)
         response_contract = request_payload["contract"]["response_kind"]
         request_version = request_payload["contract"]["version"]
@@ -166,8 +168,7 @@ def main() -> int:
         metadata["provider_run_id"] = response_data.get("id")
         write_runner_metadata(metadata_path, metadata)
 
-        response_path.parent.mkdir(parents=True, exist_ok=True)
-        response_path.write_text(json.dumps(contract_response, indent=2))
+        write_json_file(response_path, contract_response)
         return 0
     except RunnerFailure as exc:
         metadata["last_error_category"] = exc.category

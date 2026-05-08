@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import json
+import re
 from typing import Any, Callable, Optional
 
 from ai_contract import RunnerFailure
@@ -542,7 +543,13 @@ def synthesize_direct_evidence_from_cited_evidence(
         return
 
     notes = contract_response.get("notes")
-    if not isinstance(notes, list) or "runner_normalized:fallback_scaffold_ops" not in notes:
+    if not isinstance(notes, list) or not any(
+        note in notes
+        for note in (
+            "runner_normalized:fallback_scaffold_ops",
+            "runner_normalized:derived_patch_ops_from_explanation",
+        )
+    ):
         return
 
     if explanation.get("direct_evidence"):
@@ -670,14 +677,37 @@ def normalize_expand_like_patch(
                 normalized_ops.append(normalized)
 
     if not normalized_ops:
-        normalized_ops = fallback_scaffold_ops(request_payload)
-        append_runner_note(contract_response, "runner_normalized:fallback_scaffold_ops")
+        normalized_ops = derive_patch_ops_from_explanation(
+            contract_response=contract_response,
+            request_payload=request_payload,
+        )
+        if normalized_ops:
+            append_runner_note(
+                contract_response,
+                "runner_normalized:derived_patch_ops_from_explanation",
+            )
+        else:
+            normalized_ops = fallback_scaffold_ops(request_payload)
+            append_runner_note(contract_response, "runner_normalized:fallback_scaffold_ops")
 
     if patch_ops_normalizer is not None:
         normalized_ops = patch_ops_normalizer(normalized_ops)
         if not normalized_ops:
-            normalized_ops = fallback_scaffold_ops(request_payload)
-            append_runner_note(contract_response, "runner_normalized:fallback_scaffold_ops")
+            normalized_ops = derive_patch_ops_from_explanation(
+                contract_response=contract_response,
+                request_payload=request_payload,
+            )
+            if normalized_ops:
+                append_runner_note(
+                    contract_response,
+                    "runner_normalized:derived_patch_ops_from_explanation",
+                )
+            else:
+                normalized_ops = fallback_scaffold_ops(request_payload)
+                append_runner_note(
+                    contract_response,
+                    "runner_normalized:fallback_scaffold_ops",
+                )
     else:
         normalized_ops = normalize_patch_ops_for_quality(
             normalized_ops,
@@ -723,9 +753,109 @@ def normalize_expand_like_op(*, item: Any, target_id: str) -> Optional[dict[str,
     return None
 
 
+def derive_patch_ops_from_explanation(
+    *,
+    contract_response: dict[str, Any],
+    request_payload: dict[str, Any],
+) -> list[dict[str, Any]]:
+    explanation = contract_response.get("explanation")
+    if not isinstance(explanation, dict):
+        return []
+
+    target_node = request_payload.get("target_node") or {}
+    target_id = target_node.get("id") or "root"
+    target_title = str(target_node.get("title") or "").strip()
+    existing_titles = {
+        str(title).strip().lower()
+        for title in target_node.get("child_titles") or []
+        if str(title).strip()
+    }
+    inferred_suggestions = explanation.get("inferred_suggestions")
+    candidate_texts = []
+    if isinstance(inferred_suggestions, list):
+        candidate_texts.extend(
+            item.strip() for item in inferred_suggestions if isinstance(item, str) and item.strip()
+        )
+    rationale = explanation.get("rationale_summary")
+    if isinstance(rationale, str) and rationale.strip():
+        candidate_texts.append(rationale.strip())
+
+    titles = []
+    seen = set()
+    for text in candidate_texts:
+        for title in [
+            *extract_quoted_branch_titles(text),
+            *extract_unquoted_branch_titles(text),
+        ]:
+            normalized_title = normalize_branch_title(title, target_title)
+            title_key = normalized_title.lower()
+            if not normalized_title or title_key in seen or title_key in existing_titles:
+                continue
+            if target_title and title_key == target_title.lower():
+                continue
+            seen.add(title_key)
+            titles.append((normalized_title, text))
+            if len(titles) >= 5:
+                break
+        if len(titles) >= 5:
+            break
+
+    normalized_ops = []
+    for index, (title, source_text) in enumerate(titles):
+        item = {
+            "type": "add_node",
+            "parent_id": target_id,
+            "title": title,
+            "kind": fallback_kind_for_request(request_payload),
+            "body": source_text,
+            "position": index,
+        }
+        item["kind"] = normalize_branch_kind(item, request_payload=request_payload)
+        item["body"] = normalize_branch_body(item.get("body"), title, target_title)
+        normalized_ops.append(item)
+    return normalized_ops
+
+
+QUOTED_TITLE_PATTERN = re.compile(
+    r"[\"'“”‘’「」『』]([^\"'“”‘’「」『』]{2,80})[\"'“”‘’「」『』]"
+)
+CJK_TOPIC_PATTERN = re.compile(
+    r"[\u4e00-\u9fff]{2,12}(?:时代|阶段|影响|议题|问题|应用|脉络|治理|风险|路径|场景|趋势|机制|概念|方法|证据|行动|决策|约束|机会|转折|演进)"
+)
+CJK_TOPIC_GROUP_PATTERN = re.compile(
+    r"(?:按|覆盖(?:当前)?)([\u4e00-\u9fff与和及以及、，,]{2,40})(?:拆分|展开|覆盖|$)"
+)
+
+
+def extract_quoted_branch_titles(text: str) -> list[str]:
+    titles = []
+    for match in QUOTED_TITLE_PATTERN.finditer(text):
+        title = match.group(1).strip()
+        if title:
+            titles.append(title)
+    return titles
+
+
+def extract_unquoted_branch_titles(text: str) -> list[str]:
+    titles = []
+    for match in CJK_TOPIC_GROUP_PATTERN.finditer(text):
+        titles.extend(split_cjk_title_group(match.group(1)))
+    titles.extend(CJK_TOPIC_PATTERN.findall(text))
+    return titles
+
+
+def split_cjk_title_group(value: str) -> list[str]:
+    return [
+        item.strip()
+        for item in re.split(r"(?:以及|与|和|及|、|，|,)", value)
+        if item.strip()
+    ]
+
+
 def fallback_scaffold_ops(request_payload: dict[str, Any]) -> list[dict[str, Any]]:
     target_node = request_payload.get("target_node") or {}
     target_id = target_node.get("id") or "root"
+    target_title = target_node.get("title") or target_id
     capability = request_payload.get("capability")
     explore_by = request_payload.get("explore_by")
 
@@ -738,18 +868,38 @@ def fallback_scaffold_ops(request_payload: dict[str, Any]) -> list[dict[str, Any
         }
         titles = title_sets.get(explore_by, ["Important Angles", "Open Questions", "Next Moves"])
     else:
-        titles = ["Core Concepts", "Important Angles", "Next Steps"]
+        titles = fallback_expand_titles(str(target_title))
 
     return [
         {
             "type": "add_node",
             "parent_id": target_id,
-            "title": title,
+            "title": normalize_branch_title(title, str(target_title)),
             "kind": fallback_kind_for_request(request_payload),
             "body": None,
         }
         for title in titles
     ]
+
+
+def fallback_expand_titles(target_title: str) -> list[str]:
+    if contains_cjk(target_title):
+        if "发展" in target_title:
+            return ["历史阶段", "关键转折", "未来趋势"]
+        return [
+            f"{target_title}脉络",
+            f"{target_title}关键影响",
+            f"{target_title}后续议题",
+        ]
+    return [
+        f"{target_title} Context",
+        f"{target_title} Key Angles",
+        f"{target_title} Follow-ups",
+    ]
+
+
+def contains_cjk(value: str) -> bool:
+    return re.search(r"[\u4e00-\u9fff]", value) is not None
 
 
 def build_fallback_summary(request_payload: dict[str, Any]) -> str:

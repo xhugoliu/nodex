@@ -16,8 +16,10 @@ from ai_contract import (
     build_response_schema,
     ensure_path,
     format_failure,
+    read_json_file,
     validate_contract_response,
     validate_request_contract,
+    write_json_file,
     write_runner_metadata,
 )
 from codex_context import CodexContext, load_codex_context
@@ -93,7 +95,7 @@ def main() -> int:
     )
     workspace_path = os.environ.get("NODEX_AI_WORKSPACE")
 
-    request_payload = json.loads(request_path.read_text())
+    request_payload = read_json_file(request_path)
     validate_request_contract(request_payload)
 
     codex_context = load_codex_context(
@@ -136,8 +138,7 @@ def main() -> int:
             metadata["provider_run_id"] = contract_response["generator"]["run_id"]
             write_runner_metadata(metadata_path, metadata)
 
-            response_path.parent.mkdir(parents=True, exist_ok=True)
-            response_path.write_text(json.dumps(contract_response, indent=2))
+            write_json_file(response_path, contract_response)
             return 0
         except RunnerFailure as exc:
             last_failure = exc
@@ -227,7 +228,7 @@ def run_codex_once(
         schema_path = tmp_dir_path / "schema.json"
         use_schema = mode == "schema"
         if use_schema:
-            schema_path.write_text(json.dumps(build_response_schema(), indent=2))
+            write_json_file(schema_path, build_response_schema())
 
         prompt = build_codex_prompt(
             request_payload=request_payload,
@@ -264,7 +265,7 @@ def run_codex_once(
                 message="codex exec completed without writing the output file",
             )
 
-        output_text = output_path.read_text().strip()
+        output_text = output_path.read_text(encoding="utf-8").strip()
         contract_response = (
             json.loads(output_text)
             if use_schema

@@ -90,6 +90,17 @@ def build_request_payload(
     return payload
 
 
+def build_unicode_request_payload(*, node_id: str = "node-unicode") -> dict:
+    payload = build_request_payload(node_id=node_id)
+    payload["workspace_name"] = "中文工作区"
+    payload["target_node"]["title"] = "中文节点"
+    payload["target_node"]["body"] = "节点正文包含中文和符号：可恢复、可追踪。"
+    payload["system_prompt"] = "你是 Nodex 的测试 runner。"
+    payload["user_prompt"] = "请围绕当前节点起草一个 patch。"
+    payload["output_instructions"] = "只返回 JSON。"
+    return payload
+
+
 def build_mixed_offline_runner_specs() -> list[dict]:
     fake_preset = {
         "langchain-pilot": [
@@ -1003,6 +1014,92 @@ class ProviderToolScriptsTests(unittest.TestCase):
         self.assertIn("runner_normalized:fallback_scaffold_ops", normalized["notes"])
         self.assertGreater(len(normalized["patch"]["ops"]), 0)
 
+    def test_shared_langchain_derives_patch_ops_from_explanation_before_generic_fallback(self) -> None:
+        request_payload = {
+            "capability": "expand",
+            "target_node": {
+                "id": "node-explained",
+                "title": "Nodex Workspace",
+                "body": "A local-first patch workspace.",
+                "child_titles": ["Problem", "Evidence", "Next Step"],
+            },
+            "contract": {
+                "version": 2,
+                "patch_version": 1,
+                "response_kind": "nodex_ai_patch_response",
+            },
+        }
+
+        normalized = normalize_contract_response(
+            contract_response={
+                "explanation": {
+                    "rationale_summary": (
+                        "Added five concrete child branches: 'Scope of the nodex workspace', "
+                        "'Open decisions to resolve', and 'Signals of success for nodex'."
+                    ),
+                    "direct_evidence": [],
+                    "inferred_suggestions": [
+                        "If early, expand 'Scope of the nodex workspace' first.",
+                        "Use 'Open decisions to resolve' to convert vague discussion into options.",
+                        "'Primary users and collaborators' can later branch into user roles.",
+                        "'Signals of success for nodex' anchors prioritization.",
+                    ],
+                },
+                "patch": {"ops": []},
+            },
+            request_payload=request_payload,
+            provider="langchain_openai",
+            model="gpt-5.4",
+        )
+
+        titles = [op["title"] for op in normalized["patch"]["ops"]]
+        self.assertIn("Scope of the nodex workspace", titles)
+        self.assertIn("Open decisions to resolve", titles)
+        self.assertIn("Primary users and collaborators", titles)
+        self.assertIn("Signals of success for nodex", titles)
+        self.assertNotIn("Core Concepts", titles)
+        self.assertNotIn("Important Angles", titles)
+        self.assertNotIn("Next Steps", titles)
+        self.assertIn(
+            "runner_normalized:derived_patch_ops_from_explanation",
+            normalized["notes"],
+        )
+        self.assertNotIn("runner_normalized:fallback_scaffold_ops", normalized["notes"])
+
+    def test_shared_langchain_generic_fallback_titles_include_target_subject(self) -> None:
+        request_payload = {
+            "capability": "expand",
+            "target_node": {
+                "id": "node-ai-history",
+                "title": "人工智能的发展",
+                "body": "",
+            },
+        }
+
+        normalized = normalize_expand_like_patch(
+            contract_response={
+                "notes": [],
+                "explanation": {
+                    "rationale_summary": "The model produced no usable patch titles.",
+                    "direct_evidence": [],
+                    "inferred_suggestions": [],
+                },
+                "patch": {"ops": []},
+            },
+            request_payload=request_payload,
+        )
+
+        titles = [op["title"] for op in normalized["patch"]["ops"]]
+        self.assertEqual(
+            titles,
+            [
+                "历史阶段",
+                "关键转折",
+                "未来趋势",
+            ],
+        )
+        self.assertIn("runner_normalized:fallback_scaffold_ops", normalized["notes"])
+
     def test_shared_langchain_synthesizes_direct_evidence_for_source_backed_fallback_scaffold(self) -> None:
         request_payload = build_langchain_fallback_request_payload(
             node_id="node-fallback",
@@ -1176,6 +1273,77 @@ class ProviderToolScriptsTests(unittest.TestCase):
         self.assertEqual(metadata["last_error_category"], "invalid_request")
         self.assertIn("missing required keys", metadata["last_error_message"])
         self.assertFalse(response_path.exists())
+
+    def test_openai_runner_main_reads_utf8_request_under_cp1252_locale(self) -> None:
+        request_payload = build_unicode_request_payload()
+        expected_response = normalize_langchain_fallback_response(
+            request_payload=request_payload,
+            patch_ops=[
+                {
+                    "parent_id": request_payload["target_node"]["id"],
+                    "title": "UTF-8 Branch",
+                }
+            ],
+            rationale_summary="UTF-8 request text was decoded correctly.",
+        )
+
+        class FakeChatOpenAI:
+            def __init__(self, **kwargs):
+                self.kwargs = kwargs
+
+            def with_structured_output(self, schema, method=None):
+                return self
+
+            def invoke(self, messages):
+                return expected_response
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            request_path, response_path, metadata_path = write_request_paths(
+                tmp_dir,
+                request_payload,
+            )
+            original_read_text = Path.read_text
+
+            def cp1252_default_read_text(path, *args, **kwargs):
+                explicit_encoding = kwargs.get("encoding") or (args[0] if args else None)
+                if explicit_encoding is None:
+                    raise UnicodeDecodeError(
+                        "charmap",
+                        b"\x8f",
+                        0,
+                        1,
+                        "character maps to <undefined>",
+                    )
+                return original_read_text(path, *args, **kwargs)
+
+            with patch.dict(
+                os.environ,
+                {
+                    "NODEX_AI_REQUEST": str(request_path),
+                    "NODEX_AI_RESPONSE": str(response_path),
+                    "NODEX_AI_META": str(metadata_path),
+                },
+                clear=True,
+            ), patch.object(
+                langchain_openai_runner_module,
+                "load_openai_context",
+                return_value=build_openai_context(),
+            ), patch.object(
+                langchain_openai_runner_module,
+                "load_langchain_openai_class",
+                return_value=FakeChatOpenAI,
+            ), patch.object(
+                Path,
+                "read_text",
+                cp1252_default_read_text,
+            ), patch.object(sys, "argv", ["langchain_openai_runner.py"]):
+                exit_code = langchain_openai_runner_module.main()
+
+            response_payload = json.loads(response_path.read_text(encoding="utf-8"))
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(response_payload["request_node_id"], "node-unicode")
+        self.assertEqual(response_payload["patch"]["ops"][0]["title"], "UTF-8 Branch")
 
     def test_openai_runner_main_records_fallback_metadata_on_success(self) -> None:
         request_payload = build_request_payload(node_id="openai-node")

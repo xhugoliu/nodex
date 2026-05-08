@@ -12,6 +12,8 @@ import {
   type Translator,
 } from "../app-helpers";
 import type {
+  ActiveAiDraftAction,
+  AiDraftExploreBy,
   ApplyPatchReport,
   DesktopAiStatus,
   DraftReviewPayload,
@@ -32,6 +34,7 @@ import {
   ghostButtonClass,
   iconButtonClass,
   inputClass,
+  LoadingButtonContent,
   LabeledField,
   panelClass,
   primaryButtonClass,
@@ -52,6 +55,7 @@ export function WorkbenchMainPane(props: {
   canvasFocusMode: "all" | "selection";
   collapsedNodeIds: string[];
   addChildTitle: string;
+  activeAiDraftAction: ActiveAiDraftAction | null;
   t: Translator;
   onAddChildTitleChange: (value: string) => void;
   onCanvasViewportChange: (viewport: {
@@ -64,7 +68,7 @@ export function WorkbenchMainPane(props: {
   onCanvasToggleCollapse: (nodeId: string) => void;
   onSelectNode: (nodeId: string) => void;
   onDraftAiExpand: () => void;
-  onDraftAiExplore: (by: "risk" | "question" | "action" | "evidence") => void;
+  onDraftAiExplore: (by: AiDraftExploreBy) => void;
   onDraftAddChild: () => void;
 }) {
   if (!props.tree) {
@@ -89,6 +93,7 @@ export function WorkbenchMainPane(props: {
           focusMode={props.canvasFocusMode}
           collapsedNodeIds={props.collapsedNodeIds}
           addChildTitle={props.addChildTitle}
+          activeAiDraftAction={props.activeAiDraftAction}
           addChildPlaceholder={props.t("nodeEditing.addChildTitlePlaceholder")}
           draftAddChildLabel={props.t("nodeEditing.draftAddChild")}
           draftAiExpandLabel={props.t("nodeEditing.draftAiExpand")}
@@ -121,6 +126,7 @@ export function WorkbenchSidePane(props: {
   selectionTab: SelectionPanelTab;
   aiDraftStatus: DesktopAiStatus | null;
   aiDraftStatusLoading: boolean;
+  activeAiDraftAction: ActiveAiDraftAction | null;
   aiDraftError: string | null;
   nodeContext: NodeWorkspaceContext | null;
   applyResult: ApplyPatchReport | null;
@@ -141,7 +147,7 @@ export function WorkbenchSidePane(props: {
   onOpenLinkedNode: (nodeId: string) => void;
   onBackToNodeContext: () => void;
   onDraftAiExpand: () => void;
-  onDraftAiExplore: (by: "risk" | "question" | "action" | "evidence") => void;
+  onDraftAiExplore: (by: AiDraftExploreBy) => void;
   onDraftCiteChunk: (chunkId: string) => void;
   onDraftUnciteChunk: (chunkId: string) => void;
   onDraftUpdate: () => void;
@@ -208,6 +214,7 @@ export function WorkbenchSidePane(props: {
               patchDraftOrigin={props.patchDraftOrigin}
               patchDraftState={props.patchDraftState}
               t={props.t}
+              activeAiDraftAction={props.activeAiDraftAction}
               onPreviewPatch={props.onPreviewPatch}
               onApplyPatch={props.onApplyPatch}
             />
@@ -220,6 +227,7 @@ export function WorkbenchSidePane(props: {
               reviewDraft={props.reviewDraft}
               patchDraftState={props.patchDraftState}
               t={props.t}
+              activeAiDraftAction={props.activeAiDraftAction}
               onRefreshAiDraftStatus={props.onRefreshAiDraftStatus}
               onDraftAiExpand={props.onDraftAiExpand}
               onDraftAiExplore={props.onDraftAiExplore}
@@ -236,6 +244,7 @@ export function WorkbenchSidePane(props: {
               onOpenDraft={() => props.onSelectSelectionTab("draft")}
               onDraftCiteChunk={props.onDraftCiteChunk}
               onDraftUnciteChunk={props.onDraftUnciteChunk}
+              activeAiDraftAction={props.activeAiDraftAction}
             />
           ) : (
             <NodeContextSurface
@@ -251,6 +260,7 @@ export function WorkbenchSidePane(props: {
               onOpenDraft={() => props.onSelectSelectionTab("draft")}
               onDraftUpdate={props.onDraftUpdate}
               onDraftDelete={props.onDraftDelete}
+              activeAiDraftAction={props.activeAiDraftAction}
             />
           )}
         </div>
@@ -266,10 +276,11 @@ function DraftSurface(props: {
   nodeContext: NodeWorkspaceContext | null;
   reviewDraft: DraftReviewPayload | null;
   patchDraftState: PatchDraftState;
+  activeAiDraftAction: ActiveAiDraftAction | null;
   t: Translator;
   onRefreshAiDraftStatus: () => void;
   onDraftAiExpand: () => void;
-  onDraftAiExplore: (by: "risk" | "question" | "action" | "evidence") => void;
+  onDraftAiExplore: (by: AiDraftExploreBy) => void;
   onOpenReview: () => void;
 }) {
   if (!props.nodeContext) {
@@ -295,6 +306,7 @@ function DraftSurface(props: {
       normalizeInlineText(currentDraftExplanation);
   const visibleDraftOps = props.patchDraftState.ops.slice(0, 2);
   const hiddenDraftOpCount = Math.max(props.patchDraftState.ops.length - 2, 0);
+  const hasActiveAiDraft = Boolean(props.activeAiDraftAction);
 
   return (
     <div className="space-y-4">
@@ -308,32 +320,74 @@ function DraftSurface(props: {
 
       <section className={`${cardClass} space-y-3`}>
         <div className="flex flex-wrap gap-2">
-          <button className={primaryButtonClass} onClick={props.onDraftAiExpand}>
-            {props.t("nodeEditing.draftAiExpand")}
+          <button
+            className={primaryButtonClass}
+            disabled={hasActiveAiDraft}
+            onClick={props.onDraftAiExpand}
+            type="button"
+          >
+            <LoadingButtonContent
+              loading={isActiveAiExpandAction(props.activeAiDraftAction)}
+            >
+              {props.t("nodeEditing.draftAiExpand")}
+            </LoadingButtonContent>
           </button>
           <button
             className={secondaryButtonClass}
+            disabled={hasActiveAiDraft}
             onClick={() => props.onDraftAiExplore("question")}
+            type="button"
           >
-            {props.t("nodeEditing.draftAiExploreQuestion")}
+            <LoadingButtonContent
+              loading={isActiveAiExploreAction(
+                props.activeAiDraftAction,
+                "question",
+              )}
+            >
+              {props.t("nodeEditing.draftAiExploreQuestion")}
+            </LoadingButtonContent>
           </button>
           <button
             className={secondaryButtonClass}
+            disabled={hasActiveAiDraft}
             onClick={() => props.onDraftAiExplore("risk")}
+            type="button"
           >
-            {props.t("nodeEditing.draftAiExploreRisk")}
+            <LoadingButtonContent
+              loading={isActiveAiExploreAction(props.activeAiDraftAction, "risk")}
+            >
+              {props.t("nodeEditing.draftAiExploreRisk")}
+            </LoadingButtonContent>
           </button>
           <button
             className={secondaryButtonClass}
+            disabled={hasActiveAiDraft}
             onClick={() => props.onDraftAiExplore("action")}
+            type="button"
           >
-            {props.t("nodeEditing.draftAiExploreAction")}
+            <LoadingButtonContent
+              loading={isActiveAiExploreAction(
+                props.activeAiDraftAction,
+                "action",
+              )}
+            >
+              {props.t("nodeEditing.draftAiExploreAction")}
+            </LoadingButtonContent>
           </button>
           <button
             className={secondaryButtonClass}
+            disabled={hasActiveAiDraft}
             onClick={() => props.onDraftAiExplore("evidence")}
+            type="button"
           >
-            {props.t("nodeEditing.draftAiExploreEvidence")}
+            <LoadingButtonContent
+              loading={isActiveAiExploreAction(
+                props.activeAiDraftAction,
+                "evidence",
+              )}
+            >
+              {props.t("nodeEditing.draftAiExploreEvidence")}
+            </LoadingButtonContent>
           </button>
         </div>
       </section>
@@ -349,7 +403,12 @@ function DraftSurface(props: {
                 {currentDraftExplanation}
               </div>
             </div>
-            <button className={ghostButtonClass} onClick={props.onOpenReview}>
+            <button
+              className={ghostButtonClass}
+              disabled={hasActiveAiDraft}
+              onClick={props.onOpenReview}
+              type="button"
+            >
               {props.t("workbench.reviewTab")}
             </button>
           </div>
@@ -584,6 +643,7 @@ export function NodeContextSurface(props: {
   updateNodeTitle: string;
   updateNodeBody: string;
   t: Translator;
+  activeAiDraftAction: ActiveAiDraftAction | null;
   onTitleChange: (value: string) => void;
   onBodyChange: (value: string) => void;
   onOpenSource: (sourceId: string) => void;
@@ -593,6 +653,7 @@ export function NodeContextSurface(props: {
   onDraftDelete: () => void;
 }) {
   const [isEditOpen, setIsEditOpen] = useState(false);
+  const hasActiveAiDraft = Boolean(props.activeAiDraftAction);
 
   useEffect(() => {
     setIsEditOpen(false);
@@ -763,6 +824,7 @@ export function NodeContextSurface(props: {
           </div>
           <button
             className={primaryButtonClass}
+            disabled={hasActiveAiDraft}
             onClick={props.onOpenDraft}
             type="button"
           >
@@ -796,7 +858,12 @@ export function NodeContextSurface(props: {
             </div>
           ) : null}
           <div className="flex flex-wrap gap-2">
-            <button className={secondaryButtonClass} onClick={props.onDraftUpdate}>
+            <button
+              className={secondaryButtonClass}
+              disabled={hasActiveAiDraft}
+              onClick={props.onDraftUpdate}
+              type="button"
+            >
               <span className="inline-flex items-center gap-2">
                 <FilePenLine size={16} />
                 <span>{props.t("nodeEditing.draftUpdate")}</span>
@@ -806,6 +873,7 @@ export function NodeContextSurface(props: {
               <button
                 aria-label={props.t("nodeEditing.draftDelete")}
                 className={iconButtonClass}
+                disabled={hasActiveAiDraft}
                 onClick={props.onDraftDelete}
                 title={props.t("nodeEditing.draftDelete")}
                 type="button"
@@ -885,6 +953,7 @@ export function SourceContextSurface(props: {
   selectedSourceChunkId: string | null;
   nodeContext: NodeWorkspaceContext | null;
   t: Translator;
+  activeAiDraftAction: ActiveAiDraftAction | null;
   onOpenLinkedNode: (nodeId: string) => void;
   onBackToNodeContext: () => void;
   onOpenDraft: () => void;
@@ -911,6 +980,7 @@ export function SourceContextSurface(props: {
     ...quickEntry.evidenceNodes,
   ]).length;
   const summaryReason = summarizeSourceDetailReason(props.detail, props.t);
+  const hasActiveAiDraft = Boolean(props.activeAiDraftAction);
 
   return (
     <div className="space-y-4">
@@ -968,7 +1038,12 @@ export function SourceContextSurface(props: {
             <div className="text-sm leading-6 text-[color:var(--text)]">
               {props.t("workbench.contextNextSourceDraft")}
             </div>
-            <button className={primaryButtonClass} onClick={props.onOpenDraft} type="button">
+            <button
+              className={primaryButtonClass}
+              disabled={hasActiveAiDraft}
+              onClick={props.onOpenDraft}
+              type="button"
+            >
               {props.t("workbench.openDraft")}
             </button>
           </div>
@@ -1047,6 +1122,7 @@ export function SourceContextSurface(props: {
               onOpenLinkedNode={props.onOpenLinkedNode}
               onDraftCiteChunk={props.onDraftCiteChunk}
               onDraftUnciteChunk={props.onDraftUnciteChunk}
+              activeAiDraftAction={props.activeAiDraftAction}
             />
           ))}
         </div>
@@ -1064,6 +1140,7 @@ function ReviewSurface(props: {
   nodeContext: NodeWorkspaceContext | null;
   selectedSourceDetail: SourceDetail | null;
   t: Translator;
+  activeAiDraftAction: ActiveAiDraftAction | null;
   onPreviewPatch: () => void;
   onApplyPatch: () => void;
 }) {
@@ -1138,6 +1215,7 @@ function ReviewSurface(props: {
           title: reviewFocusTarget.title,
         })
     : null;
+  const hasActiveAiDraft = Boolean(props.activeAiDraftAction);
 
   return (
     <div className="space-y-4">
@@ -1232,10 +1310,20 @@ function ReviewSurface(props: {
           className="flex gap-2 border-t border-[color:var(--line-soft)] pt-3"
           data-review-section-actions="confirmation"
         >
-          <button className={secondaryButtonClass} onClick={props.onPreviewPatch}>
+          <button
+            className={secondaryButtonClass}
+            disabled={hasActiveAiDraft}
+            onClick={props.onPreviewPatch}
+            type="button"
+          >
             {props.t("patchEditor.preview")}
           </button>
-          <button className={primaryButtonClass} onClick={props.onApplyPatch}>
+          <button
+            className={primaryButtonClass}
+            disabled={hasActiveAiDraft}
+            onClick={props.onApplyPatch}
+            type="button"
+          >
             {props.t("patchEditor.apply")}
           </button>
         </div>
@@ -2021,6 +2109,17 @@ function SourceCard(props: {
   );
 }
 
+function isActiveAiExpandAction(action: ActiveAiDraftAction | null): boolean {
+  return action?.type === "expand";
+}
+
+function isActiveAiExploreAction(
+  action: ActiveAiDraftAction | null,
+  by: AiDraftExploreBy,
+): boolean {
+  return action?.type === "explore" && action.by === by;
+}
+
 function SourceChunkCard(props: {
   detail: SourceChunkDetail;
   selected: boolean;
@@ -2028,6 +2127,7 @@ function SourceChunkCard(props: {
   isCitedForCurrentNode: boolean;
   currentNodeCitation: EvidenceCitationDetail | null;
   t: Translator;
+  activeAiDraftAction: ActiveAiDraftAction | null;
   onOpenLinkedNode: (nodeId: string) => void;
   onDraftCiteChunk: (chunkId: string) => void;
   onDraftUnciteChunk: (chunkId: string) => void;
@@ -2040,6 +2140,7 @@ function SourceChunkCard(props: {
         citation_kind: "",
         rationale: null,
       }));
+  const hasActiveAiDraft = Boolean(props.activeAiDraftAction);
 
   return (
     <div
@@ -2077,7 +2178,7 @@ function SourceChunkCard(props: {
             <div className="flex flex-wrap gap-2">
               <button
                 className={secondaryButtonClass}
-                disabled={props.isCitedForCurrentNode}
+                disabled={props.isCitedForCurrentNode || hasActiveAiDraft}
                 onClick={() => props.onDraftCiteChunk(props.detail.chunk.id)}
                 type="button"
               >
@@ -2085,7 +2186,7 @@ function SourceChunkCard(props: {
               </button>
               <button
                 className={ghostButtonClass}
-                disabled={!props.isCitedForCurrentNode}
+                disabled={!props.isCitedForCurrentNode || hasActiveAiDraft}
                 onClick={() => props.onDraftUnciteChunk(props.detail.chunk.id)}
                 type="button"
               >

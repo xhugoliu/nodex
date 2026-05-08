@@ -270,6 +270,7 @@ function renderSidePane(options: {
 }) {
   return renderToStaticMarkup(
     <WorkbenchSidePane
+      activeAiDraftAction={null}
       aiDraftError={options.aiDraftError ?? null}
       aiDraftStatus={options.aiDraftStatus ?? makeDesktopAiStatus()}
       aiDraftStatusLoading={false}
@@ -516,6 +517,55 @@ test("WorkbenchSidePane Draft hides the summary chip when it would repeat the ma
 
   assert.equal((html.match(/Source-backed draft summary/g) ?? []).length, 1);
   assert.match(html, /workbench\.draftReadyOps \{&quot;count&quot;:1\}/);
+});
+
+test("WorkbenchSidePane Draft disables competing AI actions and shows a spinner for the active action", () => {
+  const html = renderToStaticMarkup(
+    <WorkbenchSidePane
+      activeAiDraftAction={{ type: "explore", by: "risk" }}
+      aiDraftError={null}
+      aiDraftStatus={makeDesktopAiStatus()}
+      aiDraftStatusLoading={false}
+      applyResult={null}
+      nodeContext={makeNodeContext()}
+      onApplyPatch={() => {}}
+      onBackToNodeContext={() => {}}
+      onBodyChange={() => {}}
+      onDraftAiExpand={() => {}}
+      onDraftAiExplore={() => {}}
+      onDraftCiteChunk={() => {}}
+      onDraftUnciteChunk={() => {}}
+      onDraftDelete={() => {}}
+      onDraftUpdate={() => {}}
+      onOpenCreatedNode={() => {}}
+      onOpenLinkedNode={() => {}}
+      onOpenSource={() => {}}
+      onPreviewPatch={() => {}}
+      onRefreshAiDraftStatus={() => {}}
+      onSelectSelectionTab={() => {}}
+      onTitleChange={() => {}}
+      patchDraftOrigin={null}
+      patchDraftState={{
+        state: "ready",
+        summary: "Draft patch summary",
+        opCount: 1,
+        opTypes: [{ type: "add_node", count: 1 }],
+        ops: [{ type: "add_node", title: "Follow-up branch" }],
+        error: null,
+      }}
+      reviewDraft={makeReviewDraft()}
+      selectedSourceChunkId={null}
+      selectedSourceDetail={null}
+      selectionTab="draft"
+      t={t}
+      updateNodeBody="Current auth routing notes"
+      updateNodeTitle="Authentication"
+    />,
+  );
+
+  assert.match(html, /nodeEditing\.draftAiExploreRisk/);
+  assert.match(html, /animate-spin/);
+  assert.ok((html.match(/disabled=""/g) ?? []).length >= 6);
 });
 
 test("WorkbenchSidePane returns to source context when the context tab is selected with a source open", () => {

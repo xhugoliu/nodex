@@ -1,4 +1,11 @@
-import { startTransition, useDeferredValue, useEffect, useState } from "react";
+import {
+  startTransition,
+  useDeferredValue,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { X } from "lucide-react";
 
 import { listen } from "@tauri-apps/api/event";
 
@@ -20,6 +27,7 @@ import {
   renderPatchReport,
   renderAiDraftFailure,
   shouldClearTransientReviewState,
+  type DraftBlockingOperation,
   type ConsoleTone,
   type SelectionPanelTab,
 } from "./app-helpers";
@@ -35,6 +43,8 @@ import { hasTauriRuntime, invokeCommand, openPath } from "./tauri";
 import type {
   ApplyPatchReport,
   ApplyReviewedPatchOutput,
+  ActiveAiDraftAction,
+  AiDraftExploreBy,
   DesktopAiStatus,
   DraftReviewPayload,
   LanguagePreference,
@@ -189,6 +199,44 @@ interface LanguageMenuEvent {
   preference: LanguagePreference;
 }
 
+export function ConsoleBanner(props: {
+  message: string;
+  tone: ConsoleTone | null;
+  dismissLabel: string;
+  onDismiss: () => void;
+}) {
+  return (
+    <div
+      className={[
+        "relative rounded-2xl border px-4 py-3 pr-14 text-sm leading-6",
+        props.tone === "error"
+          ? "border-[rgba(180,35,24,0.18)] bg-[rgba(180,35,24,0.08)] text-[color:var(--danger)]"
+          : props.tone === "success"
+            ? "border-[rgba(15,118,110,0.18)] bg-[rgba(15,118,110,0.08)] text-[color:var(--text)]"
+            : "border-[color:var(--line)] bg-white/70 text-[color:var(--muted)]",
+      ].join(" ")}
+    >
+      {props.message}
+      <button
+        aria-label={props.dismissLabel}
+        className={[
+          "absolute bottom-3 right-3 inline-flex h-8 w-8 items-center justify-center rounded-xl border transition",
+          props.tone === "error"
+            ? "border-[rgba(180,35,24,0.18)] bg-white/60 text-[color:var(--danger)] hover:bg-white"
+            : props.tone === "success"
+              ? "border-[rgba(15,118,110,0.18)] bg-white/60 text-[color:var(--text)] hover:bg-white"
+              : "border-[color:var(--line)] bg-white/60 text-[color:var(--muted)] hover:bg-white",
+        ].join(" ")}
+        onClick={props.onDismiss}
+        title={props.dismissLabel}
+        type="button"
+      >
+        <X size={16} />
+      </button>
+    </div>
+  );
+}
+
 export default function App(props: AppProps = {}) {
   const bindings: AppBindings = {
     ...defaultAppBindings,
@@ -227,6 +275,9 @@ export default function App(props: AppProps = {}) {
   const [isDesktopAiStatusLoading, setIsDesktopAiStatusLoading] = useState(false);
   const [desktopAiStatusError, setDesktopAiStatusError] = useState<string | null>(null);
   const [lastAiDraftError, setLastAiDraftError] = useState<string | null>(null);
+  const [activeAiDraftAction, setActiveAiDraftAction] =
+    useState<ActiveAiDraftAction | null>(null);
+  const activeAiDraftActionRef = useRef<ActiveAiDraftAction | null>(null);
   const [updateNodeTitle, setUpdateNodeTitle] = useState("");
   const [updateNodeBody, setUpdateNodeBody] = useState("");
   const [addChildTitle, setAddChildTitle] = useState("");
@@ -241,6 +292,10 @@ export default function App(props: AppProps = {}) {
     languagePreference === "auto" ? systemLocale : languagePreference;
   const t = (key: string, vars?: Record<string, string | number>) =>
     translate(locale, key, vars);
+  const consoleDismissLabel = (() => {
+    const translated = t("console.dismiss");
+    return translated === "console.dismiss" ? "Dismiss" : translated;
+  })();
   const deferredTreeQuery = useDeferredValue(treeQuery.trim());
   const deferredPatchEditor = useDeferredValue(patchEditor);
 
@@ -384,6 +439,40 @@ export default function App(props: AppProps = {}) {
 
   function setConsoleMessage(message: string, tone: ConsoleTone) {
     setConsoleEntry({ message, tone });
+  }
+
+  function clearConsoleMessage() {
+    setConsoleEntry(null);
+  }
+
+  function beginAiDraftAction(action: ActiveAiDraftAction): boolean {
+    if (activeAiDraftActionRef.current) {
+      setConsoleMessage(t("messages.aiDraftAlreadyRunning"), "error");
+      return false;
+    }
+
+    activeAiDraftActionRef.current = action;
+    setActiveAiDraftAction(action);
+    return true;
+  }
+
+  function finishAiDraftAction(action: ActiveAiDraftAction) {
+    const current = activeAiDraftActionRef.current;
+    if (!current || !isSameAiDraftAction(current, action)) {
+      return;
+    }
+
+    activeAiDraftActionRef.current = null;
+    setActiveAiDraftAction(null);
+  }
+
+  function ensureNoAiDraftInFlight(operation: DraftBlockingOperation): boolean {
+    if (!activeAiDraftActionRef.current) {
+      return true;
+    }
+
+    setConsoleMessage(t(blockedDraftOperationMessageKey(operation)), "error");
+    return false;
   }
 
   function applyContextTransitionState(state: {
@@ -955,7 +1044,7 @@ export default function App(props: AppProps = {}) {
   }
 
   async function previewPatch() {
-    if (!ensureWorkspace()) {
+    if (!ensureNoAiDraftInFlight("preview") || !ensureWorkspace()) {
       return;
     }
 
@@ -978,7 +1067,7 @@ export default function App(props: AppProps = {}) {
   }
 
   async function applyPatch() {
-    if (!ensureWorkspace()) {
+    if (!ensureNoAiDraftInFlight("apply") || !ensureWorkspace()) {
       return;
     }
 
@@ -1035,7 +1124,11 @@ export default function App(props: AppProps = {}) {
   }
 
   async function draftAddChildPatch() {
-    if (!ensureNodeSelected() || !ensureWorkspace()) {
+    if (
+      !ensureNoAiDraftInFlight("manual_draft") ||
+      !ensureNodeSelected() ||
+      !ensureWorkspace()
+    ) {
       return;
     }
 
@@ -1068,7 +1161,13 @@ export default function App(props: AppProps = {}) {
   }
 
   async function draftAiExpandPatch() {
-    if (!ensureNodeSelected() || !ensureWorkspace()) {
+    const action: ActiveAiDraftAction = { type: "expand" };
+    if (
+      !ensureNoAiDraftInFlight("ai_draft") ||
+      !ensureNodeSelected() ||
+      !ensureWorkspace() ||
+      !beginAiDraftAction(action)
+    ) {
       return;
     }
 
@@ -1094,13 +1193,21 @@ export default function App(props: AppProps = {}) {
       const status = await refreshDesktopAiStatus({ silentError: true });
       setLastAiDraftError(formatError(error));
       setConsoleMessage(renderAiDraftFailure(error, status, t), "error");
+    } finally {
+      finishAiDraftAction(action);
     }
   }
 
   async function draftAiExplorePatch(
-    by: "risk" | "question" | "action" | "evidence",
+    by: AiDraftExploreBy,
   ) {
-    if (!ensureNodeSelected() || !ensureWorkspace()) {
+    const action: ActiveAiDraftAction = { type: "explore", by };
+    if (
+      !ensureNoAiDraftInFlight("ai_draft") ||
+      !ensureNodeSelected() ||
+      !ensureWorkspace() ||
+      !beginAiDraftAction(action)
+    ) {
       return;
     }
 
@@ -1127,11 +1234,18 @@ export default function App(props: AppProps = {}) {
       const status = await refreshDesktopAiStatus({ silentError: true });
       setLastAiDraftError(formatError(error));
       setConsoleMessage(renderAiDraftFailure(error, status, t), "error");
+    } finally {
+      finishAiDraftAction(action);
     }
   }
 
   async function draftUpdateNodePatch() {
-    if (!ensureNodeSelected() || !ensureWorkspace() || !selectedNodeContext) {
+    if (
+      !ensureNoAiDraftInFlight("manual_draft") ||
+      !ensureNodeSelected() ||
+      !ensureWorkspace() ||
+      !selectedNodeContext
+    ) {
       return;
     }
 
@@ -1168,7 +1282,12 @@ export default function App(props: AppProps = {}) {
   }
 
   async function draftDeleteNodePatch() {
-    if (!ensureNodeSelected() || !ensureWorkspace() || !selectedNodeContext) {
+    if (
+      !ensureNoAiDraftInFlight("manual_draft") ||
+      !ensureNodeSelected() ||
+      !ensureWorkspace() ||
+      !selectedNodeContext
+    ) {
       return;
     }
 
@@ -1196,7 +1315,7 @@ export default function App(props: AppProps = {}) {
   }
 
   async function draftCiteChunkPatch(chunkId: string) {
-    if (!ensureNodeSelected()) {
+    if (!ensureNoAiDraftInFlight("manual_draft") || !ensureNodeSelected()) {
       return;
     }
 
@@ -1220,7 +1339,7 @@ export default function App(props: AppProps = {}) {
   }
 
   async function draftUnciteChunkPatch(chunkId: string) {
-    if (!ensureNodeSelected()) {
+    if (!ensureNoAiDraftInFlight("manual_draft") || !ensureNodeSelected()) {
       return;
     }
 
@@ -1248,18 +1367,12 @@ export default function App(props: AppProps = {}) {
       {workspaceOverview ? (
         <main className="flex min-h-0 flex-1 flex-col gap-3">
           {consoleEntry ? (
-            <div
-              className={[
-                "rounded-2xl border px-4 py-3 text-sm leading-6",
-                consoleTone === "error"
-                  ? "border-[rgba(180,35,24,0.18)] bg-[rgba(180,35,24,0.08)] text-[color:var(--danger)]"
-                  : consoleTone === "success"
-                    ? "border-[rgba(15,118,110,0.18)] bg-[rgba(15,118,110,0.08)] text-[color:var(--text)]"
-                    : "border-[color:var(--line)] bg-white/70 text-[color:var(--muted)]",
-              ].join(" ")}
-            >
-              {consoleMessage}
-            </div>
+            <ConsoleBanner
+              dismissLabel={consoleDismissLabel}
+              message={consoleMessage}
+              onDismiss={clearConsoleMessage}
+              tone={consoleTone}
+            />
           ) : null}
           <div
             className={[
@@ -1302,6 +1415,7 @@ export default function App(props: AppProps = {}) {
               canvasFocusMode={canvasViewState.focusMode}
               collapsedNodeIds={canvasViewState.collapsedNodeIds}
               addChildTitle={addChildTitle}
+              activeAiDraftAction={activeAiDraftAction}
               t={t}
               onAddChildTitleChange={setAddChildTitle}
               onCanvasViewportChange={(viewport) => {
@@ -1350,6 +1464,7 @@ export default function App(props: AppProps = {}) {
               selectionTab={selectionPanelTab}
               aiDraftStatus={desktopAiStatus}
               aiDraftStatusLoading={isDesktopAiStatusLoading}
+              activeAiDraftAction={activeAiDraftAction}
               aiDraftError={lastAiDraftError ?? desktopAiStatusError}
               nodeContext={selectedNodeContext}
               applyResult={applyResult}
@@ -1441,4 +1556,34 @@ function patchRunRecordToDraftOrigin(run: PatchRunRecord): PatchDraftOrigin {
     run_id: run.id,
     origin: run.origin,
   };
+}
+
+function isSameAiDraftAction(
+  left: ActiveAiDraftAction,
+  right: ActiveAiDraftAction,
+): boolean {
+  if (left.type !== right.type) {
+    return false;
+  }
+
+  if (left.type === "explore" && right.type === "explore") {
+    return left.by === right.by;
+  }
+
+  return true;
+}
+
+function blockedDraftOperationMessageKey(
+  operation: DraftBlockingOperation,
+): string {
+  switch (operation) {
+    case "ai_draft":
+      return "messages.aiDraftAlreadyRunning";
+    case "manual_draft":
+      return "messages.aiDraftBlocksManualDraft";
+    case "preview":
+      return "messages.aiDraftBlocksPreview";
+    case "apply":
+      return "messages.aiDraftBlocksApply";
+  }
 }

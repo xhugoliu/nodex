@@ -207,6 +207,17 @@ export interface DesktopAiStatus {
   status_error: string | null;
 }
 
+export type AiDraftExploreBy = "risk" | "question" | "action" | "evidence";
+
+export type ActiveAiDraftAction =
+  | {
+      type: "expand";
+    }
+  | {
+      type: "explore";
+      by: AiDraftExploreBy;
+    };
+
 export interface ExternalRunnerReport {
   request_path: string;
   response_path: string;

@@ -1589,7 +1589,7 @@ mod tests {
 import os
 from pathlib import Path
 
-request = json.loads(Path(os.environ["NODEX_AI_REQUEST"]).read_text())
+request = json.loads(Path(os.environ["NODEX_AI_REQUEST"]).read_text(encoding="utf-8"))
 response = {
     "version": request["contract"]["version"],
     "kind": request["contract"]["response_kind"],
@@ -1622,7 +1622,7 @@ response = {
     },
     "notes": []
 }
-Path(os.environ["NODEX_AI_RESPONSE"]).write_text(json.dumps(response, indent=2))
+Path(os.environ["NODEX_AI_RESPONSE"]).write_text(json.dumps(response, indent=2, ensure_ascii=False), encoding="utf-8")
 "#,
         )?;
 

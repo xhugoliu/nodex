@@ -552,6 +552,7 @@ const translations: Record<Locale, TranslationTree> = {
       status: "Status",
       success: "Success",
       error: "Error",
+      dismiss: "Dismiss",
       showDetails: "Show Details",
       hideDetails: "Hide Details",
     },
@@ -593,6 +594,13 @@ const translations: Record<Locale, TranslationTree> = {
       draftedDelete: "Drafted delete patch for {nodeId}.",
       draftedCitation: "Drafted citation patch for {nodeId}.",
       draftedUncitation: "Drafted uncitation patch for {nodeId}.",
+      aiDraftAlreadyRunning: "An AI draft is already running.",
+      aiDraftBlocksManualDraft:
+        "Wait for the AI draft to finish before starting another patch draft.",
+      aiDraftBlocksPreview:
+        "Wait for the AI draft to finish before previewing the patch.",
+      aiDraftBlocksApply:
+        "Wait for the AI draft to finish before applying the patch.",
       loadedAiRunPatch: "Loaded AI run {runId} into the patch editor.",
       loadedPatchRunPatch: "Loaded patch run {runId} into the patch editor.",
       loadedPatchRunReview: "Loaded patch run {runId} into Review.",
@@ -1236,6 +1244,13 @@ const translations: Record<Locale, TranslationTree> = {
       draftedDelete: "已为 {nodeId} 起草删除 patch。",
       draftedCitation: "已为 {nodeId} 起草证据引用 patch。",
       draftedUncitation: "已为 {nodeId} 起草取消引用 patch。",
+      aiDraftAlreadyRunning: "AI 草案正在生成中。",
+      aiDraftBlocksManualDraft:
+        "请等 AI 草案生成完成后，再开始其他 patch 草案。",
+      aiDraftBlocksPreview:
+        "请等 AI 草案生成完成后，再预览 patch。",
+      aiDraftBlocksApply:
+        "请等 AI 草案生成完成后，再应用 patch。",
       loadedAiRunPatch: "已将 AI 运行 {runId} 载入补丁编辑器。",
       loadedPatchRunPatch: "已将补丁运行 {runId} 载入补丁编辑器。",
       loadedPatchRunReview: "已将补丁运行 {runId} 载入审阅。",
