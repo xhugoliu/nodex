@@ -106,7 +106,6 @@ function renderTreePane(workspaceOverview: WorkspaceOverview | null) {
       defaultRecoveryExpanded={false}
       filteredTree={workspaceOverview?.tree ?? null}
       isCollapsed={false}
-      onImportSource={() => {}}
       onLoadPatchToReview={() => {}}
       onQueryChange={() => {}}
       onRestoreLatestSnapshot={() => {}}
@@ -129,7 +128,6 @@ function renderExpandedTreePane(workspaceOverview: WorkspaceOverview | null) {
       defaultRecoveryExpanded={true}
       filteredTree={workspaceOverview?.tree ?? null}
       isCollapsed={false}
-      onImportSource={() => {}}
       onLoadPatchToReview={() => {}}
       onQueryChange={() => {}}
       onRestoreLatestSnapshot={() => {}}

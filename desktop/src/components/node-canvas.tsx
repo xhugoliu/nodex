@@ -14,7 +14,7 @@ import {
   type NodeProps,
   type Viewport,
 } from "@xyflow/react";
-import { memo, useEffect, useMemo } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef } from "react";
 
 import type { TreeNode } from "../types";
 import { EmptyBox } from "./common";
@@ -292,6 +292,9 @@ function NodeCanvasSurface(props: {
   onFocusModeChange: (focusMode: "all" | "selection") => void;
 }) {
   const typedNodeTypes = nodeTypes;
+  const commitViewport = useLatestCallback((viewport: Viewport) => {
+    props.onViewportChange(viewport);
+  });
 
   return (
     <ReactFlow<CanvasFlowNode, Edge>
@@ -309,7 +312,7 @@ function NodeCanvasSurface(props: {
         type: "smoothstep",
       }}
       edges={props.edges}
-      fitView
+      defaultViewport={props.viewport}
       maxZoom={1.35}
       minZoom={0.24}
       nodeOrigin={[0.5, 0.5]}
@@ -317,11 +320,10 @@ function NodeCanvasSurface(props: {
       nodesConnectable={false}
       nodesDraggable={false}
       nodeTypes={typedNodeTypes}
+      onMoveEnd={(_event, viewport) => commitViewport(viewport)}
       onNodeClick={(_event, node) => props.onSelectNode(node.id)}
-      onViewportChange={props.onViewportChange}
       proOptions={{ hideAttribution: true }}
       selectionOnDrag={false}
-      viewport={props.viewport}
       zoomOnDoubleClick={false}
     >
       <Background
@@ -340,18 +342,44 @@ function NodeCanvasSurface(props: {
         nodes={props.nodes}
         onFollowSelectionChange={props.onFollowSelectionChange}
         onFocusModeChange={props.onFocusModeChange}
-        onViewportChange={props.onViewportChange}
+        onViewportChange={commitViewport}
         resetViewLabel={props.resetViewLabel}
         selectedNodeId={props.selectedNodeId}
       />
+      <CanvasExternalViewportSync viewport={props.viewport} />
       <CanvasViewportController
         followSelection={props.followSelection}
         nodes={props.nodes}
-        onViewportChange={props.onViewportChange}
+        onViewportChange={commitViewport}
         selectedNodeId={props.selectedNodeId}
       />
     </ReactFlow>
   );
+}
+
+function CanvasExternalViewportSync(props: { viewport: Viewport }) {
+  const reactFlow = useReactFlow<CanvasFlowNode, Edge>();
+
+  useEffect(() => {
+    if (!reactFlow.viewportInitialized) {
+      return;
+    }
+
+    const currentViewport = reactFlow.getViewport();
+    if (isSameViewport(currentViewport, props.viewport)) {
+      return;
+    }
+
+    void reactFlow.setViewport(props.viewport, { duration: 0 });
+  }, [
+    props.viewport.x,
+    props.viewport.y,
+    props.viewport.zoom,
+    reactFlow,
+    reactFlow.viewportInitialized,
+  ]);
+
+  return null;
 }
 
 function CanvasViewportController(props: {
@@ -361,17 +389,33 @@ function CanvasViewportController(props: {
   selectedNodeId: string | null;
 }) {
   const reactFlow = useReactFlow<CanvasFlowNode, Edge>();
+  const targetNode = props.selectedNodeId
+    ? props.nodes.find((node) => node.id === props.selectedNodeId)
+    : null;
+  const targetMode = !props.nodes.length
+    ? "none"
+    : targetNode
+      ? "node"
+      : "fit";
+  const targetX = targetNode?.position.x ?? 0;
+  const targetY = targetNode?.position.y ?? 0;
+  const targetZoom = targetNode?.data.isRoot ? 0.82 : 1.02;
+  const targetLayoutKey = targetNode
+    ? `${targetNode.id}:${targetX}:${targetY}:${targetZoom}`
+    : props.nodes
+        .map((node) => `${node.id}:${node.position.x}:${node.position.y}`)
+        .join("|");
 
   useEffect(() => {
-    if (!props.followSelection || !props.nodes.length) {
+    if (
+      !props.followSelection ||
+      !reactFlow.viewportInitialized ||
+      targetMode === "none"
+    ) {
       return;
     }
 
-    const targetNode = props.selectedNodeId
-      ? props.nodes.find((node) => node.id === props.selectedNodeId)
-      : null;
-
-    if (!targetNode) {
+    if (targetMode === "fit") {
       void reactFlow
         .fitView({
           duration: 360,
@@ -385,19 +429,23 @@ function CanvasViewportController(props: {
     }
 
     void reactFlow
-      .setCenter(targetNode.position.x, targetNode.position.y, {
+      .setCenter(targetX, targetY, {
         duration: 360,
-        zoom: targetNode.data.isRoot ? 0.82 : 1.02,
+        zoom: targetZoom,
       })
       .then(() => {
         props.onViewportChange(reactFlow.getViewport());
       });
   }, [
     props.followSelection,
-    props.nodes,
     props.onViewportChange,
-    props.selectedNodeId,
     reactFlow,
+    reactFlow.viewportInitialized,
+    targetLayoutKey,
+    targetMode,
+    targetX,
+    targetY,
+    targetZoom,
   ]);
 
   return null;
@@ -596,6 +644,28 @@ function buildCanvasProjection(input: {
     nodes,
     edges,
   };
+}
+
+const VIEWPORT_EPSILON = 0.01;
+
+function isSameViewport(left: Viewport, right: Viewport): boolean {
+  return (
+    Math.abs(left.x - right.x) < VIEWPORT_EPSILON &&
+    Math.abs(left.y - right.y) < VIEWPORT_EPSILON &&
+    Math.abs(left.zoom - right.zoom) < VIEWPORT_EPSILON
+  );
+}
+
+function useLatestCallback<Args extends unknown[]>(
+  callback: (...args: Args) => void,
+): (...args: Args) => void {
+  const callbackRef = useRef(callback);
+
+  useEffect(() => {
+    callbackRef.current = callback;
+  }, [callback]);
+
+  return useCallback((...args: Args) => callbackRef.current(...args), []);
 }
 
 const FOCUS_DESCENDANT_DEPTH = 2;

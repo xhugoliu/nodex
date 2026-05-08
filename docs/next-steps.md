@@ -25,7 +25,7 @@
 - 先做桌面默认界面的减法重构，明确哪些内容留在主舞台、哪些下沉为次级入口、哪些直接删除
 - 收口桌面三栏 IA：中栏固定画布，右栏改成节点作用域的 assistant workspace
 - 守住右栏 `Context / Draft / Review` 语义，不让它滑回调试台或全局聊天窗口
-- 左栏先维持轻导航、`Import Source` 和 source/browser 的最小职责，不抢中栏/右栏主舞台
+- 左栏先维持轻导航和 source/browser 的最小职责，来源导入收口到顶部菜单，不抢中栏/右栏主舞台
 - 守住 apply 后统一的 focus node 语义
 - 守住 `source detail -> node context` 这条高频 handoff，不让 Review/apply 清理语义散回 App 分支
 - 把 `Draft` 收紧为 node-scoped surface；`source detail -> Draft` 也走共享 handoff seam，而不是把 source detail 直接带进 Draft

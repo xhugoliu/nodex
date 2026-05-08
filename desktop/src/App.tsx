@@ -45,7 +45,6 @@ import type {
   PatchRunRecord,
   SnapshotRecord,
   SourceDetail,
-  SourceImportOutput,
   SourceImportReport,
   WorkspaceOverview,
 } from "./types";
@@ -685,45 +684,6 @@ export default function App(props: AppProps = {}) {
     }
   }
 
-  async function importSourceFromShortcut(path = workspacePath) {
-    if (!ensureWorkspace(path)) {
-      return;
-    }
-
-    try {
-      const selectedPath = await openPathFn({
-        directory: false,
-        title: t("workspace.chooseSourceFile"),
-        filters: [
-          {
-            name: "Markdown / Text",
-            extensions: ["md", "txt"],
-          },
-        ],
-      });
-      if (!selectedPath) {
-        return;
-      }
-
-      const output = await invokeCommandFn<SourceImportOutput>("import_source", {
-        start_path: path,
-        source_path: selectedPath,
-      });
-      await applyOverview(output.overview, {
-        preferredNodeId: output.report.root_node_id,
-      });
-      setConsoleMessage(
-        t("messages.importedSource", {
-          name: output.report.original_name,
-          title: output.report.root_title,
-        }),
-        "success",
-      );
-    } catch (error) {
-      setConsoleMessage(formatError(error), "error");
-    }
-  }
-
   function latestSnapshotRecord(
     snapshots: SnapshotRecord[],
   ): SnapshotRecord | null {
@@ -1292,9 +1252,6 @@ export default function App(props: AppProps = {}) {
               t={t}
               onToggleCollapse={() => {
                 setIsSidebarCollapsed((current) => !current);
-              }}
-              onImportSource={() => {
-                void importSourceFromShortcut();
               }}
               onSaveSnapshot={() => {
                 void saveWorkspaceSnapshot();

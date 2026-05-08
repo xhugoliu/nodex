@@ -77,7 +77,7 @@
 - 核心目标不是再扩工作台，而是通过删除、合并、降级把默认界面收口成最终产品
 - 中栏继续固定为画布主舞台
 - 右栏继续收紧为 node-scoped assistant workspace
-- 左栏保持轻导航和 source/browser 的最小职责
+- 左栏保持轻导航和 source/browser 的最小职责；来源导入默认从顶部菜单进入
 - Recovery / history / diagnostics 继续做次级入口，不回填主舞台
 
 ### 2. 默认 AI draft route 稳定化

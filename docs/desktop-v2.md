@@ -31,7 +31,7 @@
 
 ## 当前桌面 contract
 
-- 左栏：先保持轻导航、`Import Source` 和 source/browser 的最小职责
+- 左栏：先保持轻导航和 source/browser 的最小职责；来源导入收口到顶部菜单
   `Recovery` 只承接 `Save Snapshot`、最近 snapshot restore 和最近 patch 的 `Load to Review`；
   后续也应尽量收口为次级入口，而不是长期占据主舞台
 - 中栏：固定为纯画布工作区

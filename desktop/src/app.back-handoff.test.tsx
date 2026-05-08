@@ -2794,6 +2794,21 @@ async function flush(cycles = 1) {
   }
 }
 
+function emitSourceImported(
+  eventHandlers: Map<string, (event: { payload: unknown }) => void>,
+) {
+  const workspaceLoaded = eventHandlers.get("desktop://workspace-loaded");
+  assert.ok(workspaceLoaded, "workspace-loaded listener should be registered");
+  workspaceLoaded({
+    payload: {
+      overview: makeImportedOverview(),
+      message: "Imported imported.md",
+      tone: "success",
+      focus_node_id: "imported-root",
+    },
+  });
+}
+
 function escapeRegExp(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -7941,7 +7956,7 @@ test("App keeps source-context continuity when uncite draft generation fails", a
   dom.cleanup();
 });
 
-test("App focuses the imported root across tree, canvas, and side pane after sidebar import", async () => {
+test("App focuses the imported root across tree, canvas, and side pane after source import event", async () => {
   const dom = installFakeDom();
   const eventHandlers = new Map<string, (event: { payload: unknown }) => void>();
   const invokeCalls: Array<{ command: string; args: Record<string, unknown> }> = [];
@@ -8027,7 +8042,7 @@ test("App focuses the imported root across tree, canvas, and side pane after sid
   };
 
   await act(async () => {
-    requireTreePaneProps().onImportSource();
+    emitSourceImported(eventHandlers);
     await flush(2);
   });
 
@@ -8038,14 +8053,6 @@ test("App focuses the imported root across tree, canvas, and side pane after sid
   assert.equal(
     requireSidePaneProps().nodeContext?.node_detail.node.id,
     "imported-root",
-  );
-  assert.ok(
-    invokeCalls.some(
-      (call) =>
-        call.command === "import_source" &&
-        call.args.source_path === "/tmp/imported.md",
-    ),
-    "sidebar import should call import_source with the chosen path",
   );
   assert.ok(
     invokeCalls.some(
@@ -8063,7 +8070,7 @@ test("App focuses the imported root across tree, canvas, and side pane after sid
   dom.cleanup();
 });
 
-test("App keeps the current source-context continuity when import_source fails", async () => {
+test("App keeps the current source-context continuity when source import menu reports a failure", async () => {
   const dom = installFakeDom();
   const eventHandlers = new Map<string, (event: { payload: unknown }) => void>();
   let latestTreePaneProps: TreePaneProps | null = null;
@@ -8091,12 +8098,9 @@ test("App keeps the current source-context continuity when import_source fails",
       if (command === "get_source_detail") {
         return makeSourceDetail() as T;
       }
-      if (command === "import_source") {
-        throw new Error("import failed: parser mismatch");
-      }
       throw new Error(`unexpected command: ${command} ${JSON.stringify(args)}`);
     },
-    openPath: async () => "/tmp/imported.md",
+    openPath: async () => null,
     TreePane: (props) => {
       latestTreePaneProps = props;
       return <div />;
@@ -8156,7 +8160,12 @@ test("App keeps the current source-context continuity when import_source fails",
   assert.equal(requireSidePaneProps().selectedSourceDetail?.source.id, "source-1");
 
   await act(async () => {
-    requireTreePaneProps().onImportSource();
+    eventHandlers.get("desktop://console")?.({
+      payload: {
+        message: "import failed: parser mismatch",
+        tone: "error",
+      },
+    });
     await flush(2);
   });
 
@@ -8274,7 +8283,7 @@ test("App drives source import through draft review and apply on the imported ro
   };
 
   await act(async () => {
-    requireTreePaneProps().onImportSource();
+    emitSourceImported(eventHandlers);
     await flush(2);
   });
 
@@ -8428,7 +8437,7 @@ test("App refocuses tree, canvas, and real right rail onto the generated node af
   };
 
   await act(async () => {
-    requireTreePaneProps().onImportSource();
+    emitSourceImported(eventHandlers);
     await flush(2);
   });
 
@@ -8573,7 +8582,7 @@ test("App keeps tri-pane continuity through a second patch-first apply after imp
   };
 
   await act(async () => {
-    requireTreePaneProps().onImportSource();
+    emitSourceImported(eventHandlers);
     await flush(2);
   });
 
@@ -8760,7 +8769,7 @@ test("App keeps tri-pane continuity when the generated node immediately branches
   };
 
   await act(async () => {
-    requireTreePaneProps().onImportSource();
+    emitSourceImported(eventHandlers);
     await flush(2);
   });
 
@@ -8940,7 +8949,7 @@ test("App keeps tri-pane continuity when the generated node immediately enters t
   };
 
   await act(async () => {
-    requireTreePaneProps().onImportSource();
+    emitSourceImported(eventHandlers);
     await flush(2);
   });
 
@@ -9131,7 +9140,7 @@ test("App keeps tri-pane continuity when the generated node immediately clears e
   };
 
   await act(async () => {
-    requireTreePaneProps().onImportSource();
+    emitSourceImported(eventHandlers);
     await flush(2);
   });
 
@@ -9305,7 +9314,7 @@ test("App keeps node and source focus cues visible when the generated node sourc
   };
 
   await act(async () => {
-    requireTreePaneProps().onImportSource();
+    emitSourceImported(eventHandlers);
     await flush(4);
   });
 
@@ -9471,7 +9480,7 @@ test("App routes generated node source detail into node-scoped Draft through the
   };
 
   await act(async () => {
-    requireTreePaneProps().onImportSource();
+    emitSourceImported(eventHandlers);
     await flush(2);
   });
 
@@ -9669,7 +9678,7 @@ test("App keeps tri-pane continuity through generated node source detail into Dr
   };
 
   await act(async () => {
-    requireTreePaneProps().onImportSource();
+    emitSourceImported(eventHandlers);
     await flush(2);
   });
 
@@ -9982,7 +9991,7 @@ test("App keeps tri-pane continuity when the second-level generated node immedia
   };
 
   await act(async () => {
-    requireTreePaneProps().onImportSource();
+    emitSourceImported(eventHandlers);
     await flush(2);
   });
 
@@ -10201,7 +10210,7 @@ test("App keeps tri-pane continuity when the second-level generated node immedia
   };
 
   await act(async () => {
-    requireTreePaneProps().onImportSource();
+    emitSourceImported(eventHandlers);
     await flush(2);
   });
 
@@ -10405,7 +10414,7 @@ test("App keeps node and source focus cues visible when the second-level generat
   };
 
   await act(async () => {
-    requireTreePaneProps().onImportSource();
+    emitSourceImported(eventHandlers);
     await flush(2);
   });
 
@@ -10623,7 +10632,7 @@ test("App keeps tri-pane continuity through second-level generated node source d
   };
 
   await act(async () => {
-    requireTreePaneProps().onImportSource();
+    emitSourceImported(eventHandlers);
     await flush(2);
   });
 
