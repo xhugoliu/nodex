@@ -1,4 +1,6 @@
 use std::{
+    any::Any,
+    panic::{AssertUnwindSafe, catch_unwind},
     path::{Path, PathBuf},
     process::{Command as ProcessCommand, Stdio},
     sync::Mutex,
@@ -958,6 +960,35 @@ where
     operation(&mut workspace)
 }
 
+fn preview_source_import_for_workspace(
+    workspace_path: &str,
+    file_path: &Path,
+) -> Result<SourceImportPreview> {
+    open_workspace_from(workspace_path)?.preview_source_import(file_path)
+}
+
+fn run_source_import_for_workspace(
+    workspace_path: &str,
+    file_path: &Path,
+) -> Result<(WorkspaceOverview, SourceImportReport)> {
+    let mut workspace = open_workspace_from(workspace_path)?;
+    let report = workspace.import_source(file_path)?;
+    let overview = workspace_overview(&workspace)?;
+    Ok((overview, report))
+}
+
+fn panic_payload_message(payload: Box<dyn Any + Send>) -> String {
+    if let Some(message) = payload.downcast_ref::<&str>() {
+        return (*message).to_string();
+    }
+
+    if let Some(message) = payload.downcast_ref::<String>() {
+        return message.clone();
+    }
+
+    "unknown panic payload".to_string()
+}
+
 fn handle_workspace_open_menu<R: Runtime>(app: &AppHandle<R>) {
     let app_handle = app.clone();
 
@@ -998,45 +1029,52 @@ fn handle_source_import_menu<R: Runtime>(app: &AppHandle<R>, state: &DesktopStat
         .add_filter("Markdown", &["md", "markdown"])
         .add_filter("Text", &["txt", "text"])
         .pick_file(move |file| {
-            let Some(file_path) = file.and_then(|path| path.into_path().ok()) else {
-                return;
-            };
+            let result = catch_unwind(AssertUnwindSafe(|| {
+                let Some(file_path) = file.and_then(|path| path.into_path().ok()) else {
+                    return;
+                };
 
-            if preview {
-                match open_workspace_from(&workspace_path)
-                    .and_then(|workspace| workspace.preview_source_import(&file_path))
-                {
-                    Ok(preview_result) => {
-                        emit_patch_editor(
-                            &app_handle,
-                            &preview_result.patch,
-                            format!(
-                                "Previewed import for {}",
-                                preview_result.report.original_name
-                            ),
-                            false,
-                        );
+                if preview {
+                    match preview_source_import_for_workspace(&workspace_path, &file_path) {
+                        Ok(preview_result) => {
+                            emit_patch_editor(
+                                &app_handle,
+                                &preview_result.patch,
+                                format!(
+                                    "Previewed import for {}",
+                                    preview_result.report.original_name
+                                ),
+                                false,
+                            );
+                        }
+                        Err(err) => emit_console(&app_handle, err.to_string(), "error"),
                     }
-                    Err(err) => emit_console(&app_handle, err.to_string(), "error"),
-                }
-            } else {
-                match open_workspace_from(&workspace_path).and_then(|mut workspace| {
-                    let report = workspace.import_source(&file_path)?;
-                    let overview = workspace_overview(&workspace)?;
-                    Ok((overview, report))
-                }) {
-                    Ok((overview, report)) => {
-                        let state = app_handle.state::<DesktopState>();
-                        emit_workspace_loaded(
-                            &app_handle,
-                            state.inner(),
-                            overview,
-                            format!("Imported {}", report.original_name),
-                            Some(report.root_node_id),
-                        );
+                } else {
+                    match run_source_import_for_workspace(&workspace_path, &file_path) {
+                        Ok((overview, report)) => {
+                            let state = app_handle.state::<DesktopState>();
+                            emit_workspace_loaded(
+                                &app_handle,
+                                state.inner(),
+                                overview,
+                                format!("Imported {}", report.original_name),
+                                Some(report.root_node_id),
+                            );
+                        }
+                        Err(err) => emit_console(&app_handle, err.to_string(), "error"),
                     }
-                    Err(err) => emit_console(&app_handle, err.to_string(), "error"),
                 }
+            }));
+
+            if let Err(payload) = result {
+                emit_console(
+                    &app_handle,
+                    format!(
+                        "Source import failed inside the desktop callback: {}",
+                        panic_payload_message(payload)
+                    ),
+                    "error",
+                );
             }
         });
 }
