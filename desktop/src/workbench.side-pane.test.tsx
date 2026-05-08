@@ -282,6 +282,7 @@ function renderSidePane(options: {
       onDraftAiExplore={() => {}}
       onDraftCiteChunk={() => {}}
       onDraftUnciteChunk={() => {}}
+      onDraftDelete={() => {}}
       onDraftUpdate={() => {}}
       onOpenCreatedNode={() => {}}
       onOpenLinkedNode={() => {}}

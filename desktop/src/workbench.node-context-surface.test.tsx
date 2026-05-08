@@ -65,6 +65,27 @@ function makeApplyResult(overrides: Partial<ApplyPatchReport>): ApplyPatchReport
   };
 }
 
+function makeRootNodeContext(): NodeWorkspaceContext {
+  return {
+    node_detail: {
+      node: {
+        id: "root",
+        parent_id: null,
+        title: "Root",
+        body: "Root body",
+        kind: "topic",
+        position: 0,
+        created_at: 1710000000,
+        updated_at: 1710000000,
+      },
+      parent: null,
+      children: [{ id: "node-1", title: "Authentication" }],
+      sources: [],
+      evidence: [],
+    },
+  };
+}
+
 function renderSurface(options: {
   applyResult?: ApplyPatchReport | null;
   nodeContext?: NodeWorkspaceContext | null;
@@ -75,6 +96,7 @@ function renderSurface(options: {
       nodeContext={options.nodeContext ?? makeNodeContext()}
       onBodyChange={() => {}}
       onOpenDraft={() => {}}
+      onDraftDelete={() => {}}
       onDraftUpdate={() => {}}
       onOpenCreatedNode={() => {}}
       onOpenSource={() => {}}
@@ -144,4 +166,34 @@ test("NodeContextSurface keeps local provenance visible on source cards", () => 
   assert.match(html, /sourceImport\.pathLabel/);
   assert.match(html, /\/fixtures\/source\.md/);
   assert.match(html, /detail\.importedAt/);
+});
+
+test("NodeContextSurface exposes draft delete for non-root nodes when edit mode is open", () => {
+  const html = renderToStaticMarkup(
+    <NodeContextSurface
+      applyResult={null}
+      nodeContext={makeNodeContext()}
+      onBodyChange={() => {}}
+      onOpenDraft={() => {}}
+      onDraftDelete={() => {}}
+      onDraftUpdate={() => {}}
+      onOpenCreatedNode={() => {}}
+      onOpenSource={() => {}}
+      onTitleChange={() => {}}
+      t={t}
+      updateNodeBody="Current auth routing notes"
+      updateNodeTitle="Authentication"
+    />,
+  );
+
+  assert.match(html, /workbench\.editNodeOpen/);
+});
+
+test("NodeContextSurface hides draft delete for the root node before edit mode opens", () => {
+  const html = renderSurface({
+    nodeContext: makeRootNodeContext(),
+  });
+
+  assert.doesNotMatch(html, /nodeEditing\.draftDelete/);
+  assert.match(html, /workbench\.editNodeOpen/);
 });

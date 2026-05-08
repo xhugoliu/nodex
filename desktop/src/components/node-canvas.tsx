@@ -246,7 +246,7 @@ export function NodeCanvas(props: {
   if (!projected) {
     return (
       <EmptyBox className="m-4">
-        Select one node from the tree to open the first canvas view.
+        先从树里选择一个节点，再打开第一张画布视图。
       </EmptyBox>
     );
   }

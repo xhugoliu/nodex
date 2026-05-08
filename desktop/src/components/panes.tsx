@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Eye, EyeOff, FileSearch, History, Save } from "lucide-react";
 
 import { formatTimestamp, type ConsoleTone, type Translator } from "../app-helpers";
 import type { TreeNode, WorkspaceOverview } from "../types";
@@ -6,6 +7,7 @@ import {
   EmptyBox,
   EmptyState,
   ghostButtonClass,
+  iconButtonClass,
   inputClass,
   panelClass,
   primaryButtonClass,
@@ -119,11 +121,13 @@ export function TreePane(props: {
                     {props.t("sidebar.recovery")}
                   </div>
                   <button
-                    className={ghostButtonClass}
+                    aria-label={props.t("sidebar.recoveryCollapse")}
+                    className={iconButtonClass}
                     onClick={() => setIsRecoveryExpanded(false)}
+                    title={props.t("sidebar.recoveryCollapse")}
                     type="button"
                   >
-                    {props.t("sidebar.recoveryCollapse")}
+                    <EyeOff size={18} />
                   </button>
                 </div>
                 <div className="text-sm leading-6 text-[color:var(--muted)]">
@@ -131,19 +135,23 @@ export function TreePane(props: {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button
-                    className={secondaryButtonClass}
+                    aria-label={props.t("sidebar.saveSnapshotButton")}
+                    className={iconButtonClass}
                     onClick={props.onSaveSnapshot}
+                    title={props.t("sidebar.saveSnapshotButton")}
                     type="button"
                   >
-                    {props.t("sidebar.saveSnapshotButton")}
+                    <Save size={18} />
                   </button>
                   <button
-                    className={ghostButtonClass}
+                    aria-label={props.t("sidebar.restoreLatestSnapshot")}
+                    className={iconButtonClass}
                     disabled={!latestSnapshot}
                     onClick={props.onRestoreLatestSnapshot}
+                    title={props.t("sidebar.restoreLatestSnapshot")}
                     type="button"
                   >
-                    {props.t("sidebar.restoreLatestSnapshot")}
+                    <History size={18} />
                   </button>
                 </div>
                 <div className="text-xs leading-6 text-[color:var(--muted)]">
@@ -198,11 +206,13 @@ export function TreePane(props: {
                           </div>
                         </div>
                         <button
-                          className={ghostButtonClass}
+                          aria-label={props.t("sidebar.recoveryLoadPatchToReview")}
+                          className={iconButtonClass}
                           onClick={() => props.onLoadPatchToReview(latestPatchRun.id)}
+                          title={props.t("sidebar.recoveryLoadPatchToReview")}
                           type="button"
                         >
-                          {props.t("sidebar.recoveryLoadPatchToReview")}
+                          <FileSearch size={18} />
                         </button>
                       </div>
                     </div>
@@ -211,11 +221,13 @@ export function TreePane(props: {
               </div>
             ) : (
               <button
-                className={`${secondaryButtonClass} w-full`}
+                aria-label={props.t("sidebar.recoveryExpand")}
+                className={`${iconButtonClass} w-full`}
                 onClick={() => setIsRecoveryExpanded(true)}
+                title={props.t("sidebar.recoveryExpand")}
                 type="button"
               >
-                {props.t("sidebar.recoveryExpand")}
+                <Eye size={18} />
               </button>
             )}
           </div>

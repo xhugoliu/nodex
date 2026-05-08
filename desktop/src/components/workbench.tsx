@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Edit3, EyeOff, FilePenLine, Trash2 } from "lucide-react";
 
 import {
   buildAiDraftNextSteps,
@@ -29,6 +30,7 @@ import {
   EmptyBox,
   EmptyState,
   ghostButtonClass,
+  iconButtonClass,
   inputClass,
   LabeledField,
   panelClass,
@@ -143,6 +145,7 @@ export function WorkbenchSidePane(props: {
   onDraftCiteChunk: (chunkId: string) => void;
   onDraftUnciteChunk: (chunkId: string) => void;
   onDraftUpdate: () => void;
+  onDraftDelete: () => void;
   onPreviewPatch: () => void;
   onApplyPatch: () => void;
 }) {
@@ -247,6 +250,7 @@ export function WorkbenchSidePane(props: {
               onOpenCreatedNode={props.onOpenCreatedNode}
               onOpenDraft={() => props.onSelectSelectionTab("draft")}
               onDraftUpdate={props.onDraftUpdate}
+              onDraftDelete={props.onDraftDelete}
             />
           )}
         </div>
@@ -586,6 +590,7 @@ export function NodeContextSurface(props: {
   onOpenCreatedNode: (nodeId: string) => void;
   onOpenDraft: () => void;
   onDraftUpdate: () => void;
+  onDraftDelete: () => void;
 }) {
   const [isEditOpen, setIsEditOpen] = useState(false);
 
@@ -618,6 +623,7 @@ export function NodeContextSurface(props: {
     props.applyResult?.created_nodes.filter((node) => node.id !== detail.node.id) ?? [];
   const hasSupportingMaterial =
     detail.sources.length > 0 || detail.evidence.length > 0;
+  const isRootNode = detail.node.parent_id === null;
   const nextActionKey = props.applyResult?.created_nodes.length
     ? "workbench.applyResultNextCreated"
     : detail.sources.length || detail.evidence.length
@@ -729,12 +735,21 @@ export function NodeContextSurface(props: {
             </div>
           </div>
           <button
-            className={ghostButtonClass}
+            aria-label={
+              isEditOpen
+                ? props.t("workbench.editNodeClose")
+                : props.t("workbench.editNodeOpen")
+            }
+            className={iconButtonClass}
             onClick={() => setIsEditOpen((current) => !current)}
+            title={
+              isEditOpen
+                ? props.t("workbench.editNodeClose")
+                : props.t("workbench.editNodeOpen")
+            }
+            type="button"
           >
-            {isEditOpen
-              ? props.t("workbench.editNodeClose")
-              : props.t("workbench.editNodeOpen")}
+            {isEditOpen ? <EyeOff size={18} /> : <Edit3 size={18} />}
           </button>
         </div>
         <p className="text-sm leading-7 text-[color:var(--text)]">
@@ -775,9 +790,30 @@ export function NodeContextSurface(props: {
               onChange={(event) => props.onBodyChange(event.target.value)}
             />
           </LabeledField>
-          <button className={secondaryButtonClass} onClick={props.onDraftUpdate}>
-            {props.t("nodeEditing.draftUpdate")}
-          </button>
+          {isRootNode ? (
+            <div className="text-sm leading-6 text-[color:var(--muted)]">
+              {props.t("nodeEditing.rootStructureLocked")}
+            </div>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            <button className={secondaryButtonClass} onClick={props.onDraftUpdate}>
+              <span className="inline-flex items-center gap-2">
+                <FilePenLine size={16} />
+                <span>{props.t("nodeEditing.draftUpdate")}</span>
+              </span>
+            </button>
+            {!isRootNode ? (
+              <button
+                aria-label={props.t("nodeEditing.draftDelete")}
+                className={iconButtonClass}
+                onClick={props.onDraftDelete}
+                title={props.t("nodeEditing.draftDelete")}
+                type="button"
+              >
+                <Trash2 size={18} />
+              </button>
+            ) : null}
+          </div>
         </section>
       ) : null}
 

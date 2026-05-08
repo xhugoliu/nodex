@@ -1167,6 +1167,34 @@ export default function App(props: AppProps = {}) {
     }
   }
 
+  async function draftDeleteNodePatch() {
+    if (!ensureNodeSelected() || !ensureWorkspace() || !selectedNodeContext) {
+      return;
+    }
+
+    if (selectedNodeContext.node_detail.node.parent_id === null) {
+      setConsoleMessage(t("nodeEditing.rootStructureLocked"), "error");
+      return;
+    }
+
+    try {
+      const patch = await invokeCommandFn<PatchDocument>("draft_delete_node_patch", {
+        node_id: selectedNodeId,
+      });
+      openReviewDraftState({
+        patchEditorText: JSON.stringify(patch, null, 2),
+        patchDraftOrigin: { kind: "manual", action: "delete_node" },
+        reviewDraft: null,
+      });
+      setConsoleMessage(
+        t("messages.draftedDelete", { nodeId: selectedNodeId! }),
+        "success",
+      );
+    } catch (error) {
+      setConsoleMessage(formatError(error), "error");
+    }
+  }
+
   async function draftCiteChunkPatch(chunkId: string) {
     if (!ensureNodeSelected()) {
       return;
@@ -1365,6 +1393,9 @@ export default function App(props: AppProps = {}) {
               }}
               onDraftUpdate={() => {
                 void draftUpdateNodePatch();
+              }}
+              onDraftDelete={() => {
+                void draftDeleteNodePatch();
               }}
               onPreviewPatch={() => {
                 void previewPatch();

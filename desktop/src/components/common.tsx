@@ -19,6 +19,8 @@ export const dangerButtonClass =
   `${actionButtonClass} bg-[rgba(180,35,24,0.12)] text-[color:var(--danger)] hover:bg-[rgba(180,35,24,0.18)]`;
 export const ghostButtonClass =
   `${actionButtonClass} border-[color:var(--line)] bg-transparent hover:bg-white`;
+export const iconButtonClass =
+  "inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[color:var(--line)] bg-white/80 text-[color:var(--text)] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60";
 
 export function SectionHeader(props: { title: string; subtitle?: string }) {
   return (
