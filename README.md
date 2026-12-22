@@ -2,7 +2,7 @@
 
 # Nodex
 
-**简体中文** · [English](#en)
+<p align="center"><a href="#en">English</a></p>
 
 > patch-first、local-first 的节点拓展工作台
 
@@ -62,7 +62,7 @@ cargo run -- export outline
 
 # Nodex
 
-[简体中文](#zh) · **English**
+<p align="center"><a href="#zh">简体中文</a></p>
 
 > A patch-first, local-first workspace for node expansion
 
