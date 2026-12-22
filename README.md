@@ -1,4 +1,8 @@
+<a id="zh"></a>
+
 # Nodex
+
+**简体中文** · [English](#en)
 
 > patch-first、local-first 的节点拓展工作台
 
@@ -11,7 +15,7 @@ Nodex 不是聊天驱动的画布工具。它当前的核心是：
 - external runner + LangChain 默认 AI 主路
 - 一版过渡性 Tauri 桌面壳
 
-## Quickstart
+## 快速开始
 
 ```bash
 cargo run -- init
@@ -44,6 +48,70 @@ cargo run -- export outline
 - [Desktop V2 蓝图](./docs/desktop-v2.md)
 - [路线图](./docs/roadmap.md)
 
-## Agent Guide
+## Agent 指南
 
 仓库级协作约束在 [AGENTS.md](./AGENTS.md)。
+
+## 许可证
+
+[MIT](./LICENSE)
+
+---
+
+<a id="en"></a>
+
+# Nodex
+
+[简体中文](#zh) · **English**
+
+> A patch-first, local-first workspace for node expansion
+
+Nodex is not a chat-driven canvas tool. Its current core consists of:
+
+- Shared Rust CLI core
+- Structured patch editing
+- Local workspace with SQLite storage
+- Minimal source / evidence pipeline
+- External runner + LangChain as the default AI path
+- A transitional Tauri desktop shell
+
+## Quickstart
+
+```bash
+cargo run -- init
+cargo run -- source import README.md --dry-run
+cargo run -- source import README.md
+cargo run -- node list
+cargo run -- patch inspect examples/expand-root.json
+cargo run -- patch apply examples/expand-root.json
+cargo run -- snapshot save --label after-expand
+cargo run -- export outline
+```
+
+## Current Status
+
+- CLI core is usable: `node` / `patch` / `source` / `snapshot` / `export`
+- Main AI path is usable: OpenAI-compatible LangChain is the current recommended default path, continuing to reuse the external runner, AI run audit, and patch replay boundaries
+- Desktop app can verify the main flow, though it remains a transitional workbench rather than the final product form
+- Short-term focus is subtractive refactoring of the default desktop UI:
+  a fixed canvas in the center pane, a node-scoped assistant workspace on the right pane, while keeping debugging, auditing, and diff details in the CLI or secondary views
+
+## Documentation
+
+- [Documentation Index](./docs/README.md)
+- [Product Positioning](./docs/product.md)
+- [CLI Guide](./docs/cli.md)
+- [Patch Model](./docs/patch-model.md)
+- [Data Model](./docs/data-model.md)
+- [Architecture](./docs/architecture.md)
+- [Short-Term Next Steps](./docs/next-steps.md)
+- [Desktop V2 Blueprint](./docs/desktop-v2.md)
+- [Roadmap](./docs/roadmap.md)
+
+## Agent Guide
+
+Repository-level collaboration invariants live in [AGENTS.md](./AGENTS.md).
+
+## License
+
+[MIT](./LICENSE)
