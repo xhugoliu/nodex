@@ -44,9 +44,8 @@ cargo run -- export outline
 - [Patch 模型](./docs/patch-model.md)
 - [数据模型](./docs/data-model.md)
 - [架构说明](./docs/architecture.md)
-- [短期执行清单](./docs/next-steps.md)
 - [Desktop V2 蓝图](./docs/desktop-v2.md)
-- [路线图](./docs/roadmap.md)
+- [路线图与优先级](./docs/roadmap.md)
 
 ## Agent 指南
 
@@ -104,9 +103,8 @@ cargo run -- export outline
 - [Patch Model](./docs/patch-model.md)
 - [Data Model](./docs/data-model.md)
 - [Architecture](./docs/architecture.md)
-- [Short-Term Next Steps](./docs/next-steps.md)
 - [Desktop V2 Blueprint](./docs/desktop-v2.md)
-- [Roadmap](./docs/roadmap.md)
+- [Roadmap & Priorities](./docs/roadmap.md)
 
 ## Agent Guide
 

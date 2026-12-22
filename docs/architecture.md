@@ -2,70 +2,49 @@
 
 ## 核心原则
 
-Nodex 当前坚持：
-
 - 先做稳定内核，再做交互壳
-- 高层入口可以多样，低层执行统一收敛到 canonical patch
-- 本地状态和历史保留在 SQLite + 本地文件
-- 默认桌面界面只服务节点工作流；调试 / 审计 / 对照信息留在 CLI、脚本层或次级入口
+- 高层入口可以多样，低层执行统一收敛到 canonical patch（见 [patch-model.md](./patch-model.md)）
+- 本地状态、来源与审计历史保留在 SQLite 与本地文件（见 [data-model.md](./data-model.md)）
+- 默认桌面界面只服务节点工作流，调试 / 审计 / 对照留在 CLI、脚本层或次级入口（见 [desktop-v2.md](./desktop-v2.md)）
 
-## 当前分层
+## 系统分层
 
-### 共享 Rust 内核
+### 1. 共享 Rust 内核（`src/`）
 
-- `src/store.rs` 与 `src/store/*`
-  工作区、查询、patching、snapshot、source import
-- `src/patch.rs`
-  patch 结构与预览
-- `src/ai.rs`
-  AI request / response contract、external runner bridge、AI run 审计
-- `src/project.rs`
-  工作区发现与路径布局
+- `src/store.rs` 与 `src/store/{patching,queries,snapshots,source_import}.rs`：SQLite 工作区、查询、patching、snapshot、source import
+- `src/patch.rs`：canonical patch 结构、顺序校验与预览
+- `src/ai.rs`：AI request / response contract、external runner bridge、AI run 审计
+- `src/project.rs` / `src/model.rs` / `src/source.rs`：工作区发现、路径布局、领域模型与 Markdown/TXT 切片
 
-### CLI
+### 2. CLI（`src/main.rs`、`src/cli.rs`）
 
-- `src/main.rs`
-  命令解析、输出分发、脚本调试入口
+命令解析、可读文本 / 显式 JSON 输出分发与脚本调试入口；详见 [cli.md](./cli.md)。
 
-### 脚本层
+### 3. 脚本层与 LangChain 默认 AI 主路（`scripts/`）
 
-- `scripts/provider_runner.py`
-- `scripts/provider_doctor.py`
-- `scripts/provider_smoke.py`
-- `scripts/langchain_runner_common.py`
-- `scripts/langchain_*_runner.py`
+- 统一入口：`scripts/provider_runner.py`、`scripts/provider_doctor.py`、`scripts/provider_smoke.py`、`scripts/runner_compare.py`
+- LangChain runner：`scripts/langchain_runner_common.py`、`scripts/langchain_openai_runner.py`、`scripts/langchain_anthropic_runner.py`
 
-这层当前承载 provider 调试与 LangChain 主路落地。
-LangChain runner 之间当前通过 repo 内共享 helper 收口 provider-agnostic 的 output normalize、plain JSON fallback 和 contract completion；
-Anthropic 默认主路仍保留自己的质量约束和默认路径经验，不把这些启发式直接下沉到 Rust core。
-LangChain 已被确认为默认 AI 主路和正式核心能力方向，但当前实现仍主要停留在 scripts / external runner 层，不直接进入 Rust core。
+LangChain 是当前默认 AI runtime / orchestration 主路，落地于 external runner / scripts 层，**不直接进入 Rust core 或 SQLite schema**。它必须继续复用：
 
-### 桌面端
+- `.nodex/ai/*.{request,response,meta}.json` 本地工件
+- SQLite `ai_runs` 审计索引
+- Rust 侧 patch validate / apply
 
-- `desktop/src-tauri`
-  Tauri 命令桥与原生菜单
-- `desktop/src`
-  当前实现仍是 React workbench；下一阶段应通过减法把它收口为产品壳：
-  左栏轻导航、中栏固定画布、右栏节点作用域的 assistant workspace（`Context / Draft / Review`）
+当前脚本层职责划分：
 
-## 当前边界
+- **OpenAI-compatible LangChain**（`langchain_openai_runner.py`）为默认推荐主路；**Anthropic-compatible**（`langchain_anthropic_runner.py`）保留为兼容与对照 lane，其 provider 特定质量约束隔离在各自 runner 文件中，不下沉到 Rust core。
+- `langchain_runner_common.py` 收口 provider-agnostic 的输出处理：structured output normalize、plain JSON fallback、contract response completion、expand / explore patch normalization，以及 source-backed fallback scaffold（按 cited evidence 补最小 direct evidence 并标记 `runner_normalized:synthesized_direct_evidence_from_cited_evidence`）。
+- fallback / normalization / retry / error 分类元数据同步进入 `ai_runs` 索引，并透传至 `ai show`、`ai compare`、`provider_smoke.py` 与 `runner_compare.py`（compare-only 离线回归用法见 [cli.md](./cli.md)）。
 
-- `Tauri` 是桌面壳，不替代共享内核
-- `LangChain` 当前以 scripts / external runner 形态承担默认 AI 主路
-- `React Flow` 只负责画布呈现和视图状态，不持有 canonical workspace state
-- 结构编辑仍应回到 patch validate / apply
+### 4. 桌面端（`desktop/`）
 
-## 当前推荐路径
+- `desktop/src-tauri/`：Tauri v2 命令桥与原生菜单，直接复用根 crate `nodex`
+- `desktop/src/`：React + React Flow 过渡性交互壳，正按 [desktop-v2.md](./desktop-v2.md) 通过减法收口为极简节点工作流产品壳
 
-- CLI：工作区验证、核心能力回归、provider 调试
-- 桌面端：以画布为主舞台的最小节点工作流；右栏承接 assistant 交互，调试 / 审计 / runner 对照留在 CLI 或次级入口
-- AI：OpenAI-compatible LangChain 默认主路 + external runner + 本地 request / response / metadata 审计
+## 硬边界与当前不做
 
-## 当前不做
-
-- 把 provider SDK 直接塞进 Rust core
-- 让桌面端绕过 patch 直接写状态
-- 继续把重型调试面板放在主舞台
-- 把实现期技术状态直接长期暴露给最终用户
-- 把右栏做成全局长聊天记录或底层运行细节面板
-- 现在就展开一轮通用 Intent Layer 重构
+- `Tauri` 是桌面壳，不替代共享内核；`React Flow` 只管画布呈现与视图状态，不持有 canonical workspace state
+- 所有结构编辑必须回到 patch validate / apply，不允许桌面端直写状态
+- 不把 provider SDK 塞进 Rust core，不把重型调试/运行细节面板或全局聊天窗口放回桌面主舞台
+- 当前不展开通用 Intent Layer 大重构
